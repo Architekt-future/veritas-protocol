@@ -11,7 +11,8 @@ from urllib.parse import urlsplit, parse_qs, unquote
 ROLE='veritas_experiment_writer'
 PROJECT='bdqnfmctminweznergna'
 HOST='aws-1-eu-central-1.pooler.supabase.com'
-CA='/etc/ssl/certs/ca-certificates.crt'
+CA='/etc/ssl/certs/ca-certificates.crt'  # DSN marker for older credentials
+SUPABASE_CA=Path(__file__).resolve().with_name('supabase-root.crt')
 TABLE='veritas_experiments.experiment_runs'
 REPO='Architekt-future/veritas-protocol'
 STATUSES=('success','failure','cancelled','synthetic')
@@ -20,7 +21,7 @@ SQL=r"""
 insert into veritas_experiments.experiment_runs
     (run_id, experiment, commit_sha, model, status, summary, api_usd)
 select run_id, experiment, commit_sha, model, status, summary, api_usd
-from jsonb_to_record(:'entry'::jsonb) as row(
+from jsonb_to_record(:'entry'::jsonb) as entry_data(
     run_id bigint, experiment text, commit_sha text, model text,
     status text, summary jsonb, api_usd numeric)
 on conflict do nothing;
@@ -50,7 +51,8 @@ def connection(dsn):
          and k not in ('EXPERIMENT_LOG_DSN','ANTHROPIC_API_KEY')}
     return {**env,'PGHOST':HOST,'PGPORT':'5432','PGDATABASE':'postgres',
             'PGUSER':u.username,'PGPASSWORD':unquote(u.password),
-            'PGSSLMODE':'verify-full','PGSSLROOTCERT':CA,'PGCONNECT_TIMEOUT':'8'}
+            'PGSSLMODE':'verify-full','PGSSLROOTCERT':str(SUPABASE_CA),'PGGSSENCMODE':'disable',
+            'PGCONNECT_TIMEOUT':'8'}
 
 def psql(sql, env):
     r=subprocess.run(['psql','-XAt','--no-password','-v','ON_ERROR_STOP=1','-f','-'],

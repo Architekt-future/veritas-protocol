@@ -1,0 +1,42 @@
+name: Supabase experiment log smoke v2
+
+on:
+  push:
+    tags:
+      - luna-experiment-log-smoke-v2
+
+permissions:
+  contents: read
+
+concurrency:
+  group: veritas-experiment-log-smoke-v2
+  cancel-in-progress: false
+
+jobs:
+  pilot:
+    if: github.repository == 'Architekt-future/veritas-protocol' && github.ref == 'refs/tags/luna-experiment-log-smoke-v2' && github.run_attempt == 1 && github.event.created && !github.event.deleted
+    environment: haiku-pilot
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch and verify the exact tagged revision
+        env:
+          CHECKOUT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$CHECKOUT_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init -q
+          git fetch -q --depth=1 --no-tags https://github.com/Architekt-future/veritas-protocol.git "$CHECKOUT_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$CHECKOUT_SHA"
+          cd experiments/experiment-log
+          python3 -m unittest -q test_write
+      - name: Verify writer and insert one synthetic row
+        env:
+          EXPERIMENT_LOG_DSN: ${{ secrets.EXPERIMENT_LOG_DSN }}
+        run: |
+          set -euo pipefail
+          python3 experiments/experiment-log/write.py --smoke
