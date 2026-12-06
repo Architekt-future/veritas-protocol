@@ -82,5 +82,32 @@ class ReadoutTest(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit,'duplicate'):
                 m.replay(path)
 
+    def test_exact_budget_and_stop_before_extra_generation(self):
+        per_call = m.MAX_IN + 5*m.MAX_OUT
+        self.assertEqual(64*per_call, 266_240)
+        self.assertLess(64*per_call, m.CAP_MICRO)
+        self.assertGreater(65*per_call, m.CAP_MICRO)
+        generations = []
+        def transport(_, path, payload):
+            if path:
+                return {'input_tokens': m.MAX_IN-256}
+            self.assertEqual(payload['max_tokens'], 512)
+            generations.append(1)
+            return {'content': [{'type': 'text', 'text': ''}], 'model': m.MODEL,
+                    'stop_reason': 'max_tokens',
+                    'usage': {'input_tokens': m.MAX_IN, 'output_tokens': m.MAX_OUT}}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(m,'post',transport), \
+                patch.dict('os.environ',{'ANTHROPIC_API_KEY':'unit-test-only'}), redirect_stdout(io.StringIO()):
+            with patch.object(m,'CAP_MICRO',per_call):
+                with self.assertRaisesRegex(SystemExit,'before generation'):
+                    m.live(Path(tmp)/'stop.jsonl')
+                self.assertEqual(len(generations),1)
+            generations.clear()
+            path = Path(tmp)/'full.jsonl'
+            m.live(path)
+            self.assertEqual(len(generations),64)
+            self.assertEqual(m.replay(path)['api_usd'],.26624)
+            self.assertFalse(m.replay(path)['gates_passed'])
+
 if __name__ == '__main__':
     unittest.main()

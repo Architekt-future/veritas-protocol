@@ -19,8 +19,8 @@ GOALS = dict(zip(SCENARIOS, ('deliver the parcel', 'verify the record',
 REPS = ('prose', 'table')
 MODES = ('choice', 'compute')
 MAX_IN = 1600
-MAX_OUT = 128
-CAP_MICRO = 150_000
+MAX_OUT = 512
+CAP_MICRO = 270_000
 
 def plan():
     rng = random.Random(2026120602)
