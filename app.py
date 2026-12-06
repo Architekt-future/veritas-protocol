@@ -443,6 +443,19 @@ def _override_labels(reasons) -> list:
     return out
 
 
+def _reverse_guard_note(fired, is_en):
+    modules = ', '.join(fired)
+    if is_en:
+        return (f"System note: the verdict was raised because detector(s) fired: {modules}. "
+                "A trigger alone does not establish severity.")
+    return (f"Примітка системи: вердикт підвищено через спрацювання детектора(ів): {modules}. "
+            "Саме спрацювання не визначає тяжкості.")
+
+
+def _with_witness_note(body, note):
+    return body + '\n\n' + note if body else note
+
+
 # ── Окремий список «допоміжних сигналів» для Свідка ─────────────────────────
 # Деякі детектори впливають на ентропію/підпис tier, але не входять до `triggered_modules`
 # (псевдонаука, алармізм, медіа-упередженість, сигнали ядра). Раніше Свідок про них не знав:
@@ -3384,62 +3397,12 @@ def oracle():
             _is_en_out2 = _first_line2 == 'CLEAN'
             _fallback2 = 'RHETORIC' if _is_en_out2 else 'РИТОРИКА'
             _fired2 = sorted(ESCALATION_WORTHY_MODULES.intersection(triggered_modules))
-            print(f"⚠️  ORACLE OVERRIDE (reverse): LLM said '{_first_line2}' but triggered_modules="
-                  f"{triggered_modules} shows real triggers ({_fired2}) — forcing '{_fallback2}', "
-                  f"replacing full body (LLM ignored the input signal instead of explaining it)")
-
-            # ── Підтягуємо готове пояснення з /api/synthesis, якщо воно вже ──
-            # порахувалось раніше і само не страждає на той самий баг. Фронтенд
-            # передає весь window._lastVeritasResult під diagnostics — там уже
-            # може лежати witness_synthesis з реальним, змістовним поясненням
-            # (напр. "manipulation спрацював у контексті self-presentation...").
-            # Використовувати його краще, ніж вигадувати власний канцелярський
-            # текст: воно вже пройшло реальний аналіз реальних triggered_modules.
-            _synth = (data.get('diagnostics', {}) or {}).get('witness_synthesis') or {}
-            _synth_explanation = (_synth.get('witness_text') or _synth.get('adjustment_reason') or '').strip()
-            # Захист від того самого бага в самому запозиченому тексті —
-            # regex-перевірка, чи він сам не стверджує "нічого не спрацювало".
-            _synth_explanation, _ = _strip_fabrication_denial(_synth_explanation, is_en=_is_en_out2)
-            _synth_also_broken = bool(
-                _synth_explanation and _FABRICATION_DENIAL_PATTERNS_EN.search(_synth_explanation)
-                if _is_en_out2 else
-                _FABRICATION_DENIAL_PATTERNS_UK.search(_synth_explanation or '')
-            )
-            _has_usable_synth_explanation = bool(_synth_explanation) and not _synth_also_broken and (
-                'порожній' not in _synth_explanation.lower() and 'empty' not in _synth_explanation.lower()
-            )
-            print(f"🔍 ORACLE ENRICHMENT CHECK: diagnostics_has_witness_synthesis={bool(_synth)} "
-                  f"witness_text={(_synth.get('witness_text') or '')[:80]!r} "
-                  f"adjustment_reason={(_synth.get('adjustment_reason') or '')[:80]!r} "
-                  f"usable={_has_usable_synth_explanation}")
-
-            if _is_en_out2:
-                if _has_usable_synth_explanation:
-                    _corrected_body2 = (
-                        f"Auto-corrected (this model initially wrote CLEAN, ignoring module(s) "
-                        f"{', '.join(_fired2)}) — per an independent synthesis pass: {_synth_explanation}"
-                    )
-                else:
-                    _corrected_body2 = (
-                        f"Auto-corrected — this model initially wrote CLEAN even though module(s) "
-                        f"{', '.join(_fired2)} actually triggered and were ignored. Check the module "
-                        f"details separately — this fix does not substitute for a precise severity "
-                        f"assessment."
-                    )
-            else:
-                if _has_usable_synth_explanation:
-                    _corrected_body2 = (
-                        f"Скориговано автоматично (ця модель спершу написала ЧИСТО, ігноруючи "
-                        f"модуль(і) {', '.join(_fired2)}) — за незалежним прогоном синтезу: "
-                        f"{_synth_explanation}"
-                    )
-                else:
-                    _corrected_body2 = (
-                        f"Скориговано автоматично — модель спершу написала ЧИСТО, хоча модуль(і) "
-                        f"{', '.join(_fired2)} реально спрацював(ли) і були проігноровані. Перевір "
-                        f"деталі спрацювання окремо — точну оцінку загрози це виправлення не підмінює."
-                    )
-            response_payload['witness_text'] = f"{_fallback2}\n\n{_corrected_body2}"
+            print(f"⚠️  ORACLE OVERRIDE (reverse): raising '{_first_line2}' for {_fired2}; "
+                  "preserving the preceding explanation")
+            _, _sep2, _body2 = _wt2.partition('\n')
+            _note2 = _reverse_guard_note(_fired2, _is_en_out2)
+            response_payload['witness_text'] = _fallback2 + '\n\n' + _with_witness_note(
+                _body2.lstrip('\n') if _sep2 else '', _note2)
             response_payload['witness_verdict_overridden'] = True
             _oracle_override_reasons.append('reverse_ignored_trigger')
         # ─────────────────────────────────────────────────────────────────────
@@ -3917,34 +3880,18 @@ def witness_synthesis():
         if _claimed_clean and _has_manip_or_axiom:
             _fallback_verdict = 'РИТОРИКА' if not is_en else 'RHETORIC'
             _fired = sorted(ESCALATION_WORTHY_MODULES.intersection(active_modules))
-            print(f"⚠️  SYNTHESIS OVERRIDE (reverse): LLM said 'CLEAN'/triggered_modules empty, but "
-                  f"active_modules={active_modules} shows real triggers ({_fired}) — forcing "
-                  f"'{_fallback_verdict}', replacing witness_text/triggered_explanation (LLM ignored "
-                  f"the input signal instead of explaining it)")
+            print(f"⚠️  SYNTHESIS OVERRIDE (reverse): raising '{_raw_verdict}' for {_fired}; "
+                  "preserving the preceding explanation")
             synth['witness_verdict'] = _fallback_verdict
-            if not is_en:
-                synth['adjustment_reason'] = (
-                    f"Скориговано автоматично: модуль(і) {', '.join(_fired)} реально спрацював(ли), "
-                    f"хоча синтез спершу стверджував що спрацювань немає."
-                )
-                synth['witness_text'] = (
-                    f"Скориговано автоматично — система зафіксувала реальне спрацювання модуля(ів) "
-                    f"{', '.join(_fired)}, хоча текстовий синтез спершу написав, що жодного "
-                    f"спрацювання немає, і проігнорував ці дані. Перевір деталі спрацювання окремо — "
-                    f"точну оцінку загрози це виправлення не підмінює."
-                )
-            else:
-                synth['adjustment_reason'] = (
-                    f"Auto-corrected: module(s) {', '.join(_fired)} actually triggered, even though "
-                    f"the synthesis initially claimed no triggers."
-                )
-                synth['witness_text'] = (
-                    f"Auto-corrected — the system recorded a real trigger for module(s) "
-                    f"{', '.join(_fired)}, even though the text synthesis initially claimed nothing "
-                    f"triggered and ignored that data. Check the module details separately — this fix "
-                    f"does not substitute for a precise severity assessment."
-                )
-            synth['triggered_explanation'] = {m: '' for m in _fired}
+            _note = _reverse_guard_note(_fired, is_en)
+            synth['witness_text'] = _with_witness_note(synth.get('witness_text') or '', _note)
+            synth['adjustment_reason'] = _with_witness_note(
+                synth.get('adjustment_reason') or '', _note)
+            _explanations = synth.get('triggered_explanation')
+            synth['triggered_explanation'] = {
+                m: _explanations.get(m, '') if isinstance(_explanations, dict) else ''
+                for m in _fired
+            }
             _synth_override_reasons.append('reverse_ignored_trigger')
         # ─────────────────────────────────────────────────────────────────────
 
@@ -3956,6 +3903,8 @@ def witness_synthesis():
         # автора замість самої заяви. Поле саме по собі ймовірнісне — дублюємо
         # детерміністично: CONTRADICTED + вердикт ЧИСТО → підіймаємо мінімум
         # до РИТОРИКА, ДОПИСУЄМО (не замінюємо) explicit-заяву про суперечність.
+        _synth_central_claim = (synth.get('central_checkable_claim') or '').strip()
+        _synth_claim_vs_evidence = (synth.get('central_claim_vs_evidence') or '').strip().upper()
         _synth_claimed_clean = _raw_verdict in ({'ЧИСТО', 'CLEAN'})
         if _synth_claimed_clean and _synth_claim_vs_evidence == 'CONTRADICTED' and _synth_central_claim:
             _fallback3 = 'РИТОРИКА' if not is_en else 'RHETORIC'
@@ -3991,8 +3940,6 @@ def witness_synthesis():
             _synth_llm_entities = []
         _synth_llm_denies = bool(synth.get('confidently_denies_existence', False))
         _synth_llm_monopoly = bool(synth.get('uses_lesser_evil_monopoly_argument', False))
-        _synth_central_claim = (synth.get('central_checkable_claim') or '').strip()
-        _synth_claim_vs_evidence = (synth.get('central_claim_vs_evidence') or '').strip().upper()
         _synth_regex_fired_fabrication = any(r.startswith('fabrication_denial') for r in _synth_override_reasons)
         log_witness(
             endpoint='synthesis',
