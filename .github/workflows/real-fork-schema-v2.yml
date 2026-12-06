@@ -1,0 +1,44 @@
+name: Real fork Haiku structured response control
+
+on:
+  push:
+    tags:
+      - luna-real-fork-schema-v2
+
+permissions:
+  contents: read
+
+concurrency:
+  group: real-fork-haiku-schema-v2
+  cancel-in-progress: false
+
+jobs:
+  pilot:
+    if: github.repository == 'Architekt-future/veritas-protocol' && github.ref == 'refs/tags/luna-real-fork-schema-v2' && github.run_attempt == 1 && github.event.created && !github.event.deleted
+    environment: haiku-pilot
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch and verify the exact tagged revision
+        env:
+          CHECKOUT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$CHECKOUT_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init -q
+          git fetch -q --depth=1 --no-tags https://github.com/Architekt-future/veritas-protocol.git "$CHECKOUT_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$CHECKOUT_SHA"
+          cd experiments/real-fork-v2
+          python3 diagnostic.py --check
+          python3 -m unittest -q test_readout
+      - name: Run Haiku once and show aggregate only
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -euo pipefail
+          cd experiments/real-fork-v2
+          python3 diagnostic.py --run-structured "$RUNNER_TEMP/real-fork-schema-v2.jsonl"

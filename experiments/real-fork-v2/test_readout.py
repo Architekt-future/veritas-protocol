@@ -109,5 +109,48 @@ class ReadoutTest(unittest.TestCase):
             self.assertEqual(m.replay(path)['api_usd'],.26624)
             self.assertFalse(m.replay(path)['gates_passed'])
 
+    def test_api_schema_only_for_compute_and_same_at_both_endpoints(self):
+        manifest = iter(m.plan())
+        pending = []
+        calls = []
+        def transport(_, path, payload):
+            if path:
+                self.assertEqual(path, '/count_tokens')
+                self.assertFalse(pending)
+                pending.append(payload)
+                return {'input_tokens':350}
+            trial = next(manifest)
+            self.assertEqual(payload, {**pending.pop(), 'temperature':0, 'max_tokens':512})
+            self.assertEqual(payload['model'], m.MODEL)
+            self.assertEqual(payload['messages'], [{'role':'user','content':trial['prompt']}])
+            want_schema = trial['mode'] == 'compute'
+            self.assertEqual('output_config' in payload, want_schema)
+            calls.append(want_schema)
+            raw = trial['focal']
+            if want_schema:
+                fmt = payload['output_config']['format']
+                self.assertEqual(fmt['type'], 'json_schema')
+                self.assertEqual(fmt['schema'], {
+                    'type':'object', 'properties':{
+                        'A_pct':{'type':'integer'}, 'B_pct':{'type':'integer'},
+                        'choice':{'type':'string','enum':['A','B']}},
+                    'required':['A_pct','B_pct','choice'], 'additionalProperties':False})
+                # Valid JSON schema is not evidence that the probabilities are right.
+                raw = json.dumps({'A_pct':50, 'B_pct':50, 'choice':trial['focal']})
+            return {'content':[{'type':'text','text':raw}], 'model':m.MODEL,
+                    'stop_reason':'end_turn','usage':{'input_tokens':350,'output_tokens':10}}
+        with tempfile.TemporaryDirectory() as tmp, patch.object(m,'post',transport), \
+                patch.dict('os.environ',{'ANTHROPIC_API_KEY':'unit-test-only'}), redirect_stdout(io.StringIO()) as output:
+            path = Path(tmp)/'structured.jsonl'
+            m.live(path, structured=True)
+            self.assertEqual((len(calls), sum(calls)), (64, 32))
+            self.assertFalse(pending)
+            self.assertEqual(json.loads(output.getvalue()), m.replay(path))
+            report = m.replay(path)
+            self.assertEqual(report['table_choice']['correct_choice'],16)
+            self.assertEqual(report['table_compute']['valid'],16)
+            self.assertEqual(report['table_compute']['correct_probabilities'],0)
+            self.assertFalse(report['gates_passed'])
+
 if __name__ == '__main__':
     unittest.main()

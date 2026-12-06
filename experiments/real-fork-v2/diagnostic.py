@@ -205,7 +205,25 @@ def report(rows):
     out['api_usd'] = sum(r['microdollars'] for r in rows)/1e6
     return out
 
-def live(file):
+def request_payload(t, structured=False):
+    payload = construct(t['prompt'])
+    if structured and t['mode'] == 'compute':
+        payload['output_config'] = {'format': {
+            'type': 'json_schema',
+            'schema': {
+                'type': 'object',
+                'properties': {
+                    'A_pct': {'type': 'integer'},
+                    'B_pct': {'type': 'integer'},
+                    'choice': {'type': 'string', 'enum': ['A', 'B']},
+                },
+                'required': ['A_pct', 'B_pct', 'choice'],
+                'additionalProperties': False,
+            },
+        }}
+    return payload
+
+def live(file, *, structured=False):
     key = os.getenv('ANTHROPIC_API_KEY')
     if not key:
         raise SystemExit('Missing ANTHROPIC_API_KEY; no requests were sent.')
@@ -213,7 +231,7 @@ def live(file):
     spent = 0
     with file.open('x',encoding='utf-8') as fp:
         for t in plan():
-            payload = construct(t['prompt'])
+            payload = request_payload(t, structured)
             est = post(key, '/count_tokens', payload)['input_tokens']
             if est+256 > MAX_IN or spent + MAX_IN + 5*MAX_OUT > CAP_MICRO:
                 raise SystemExit('Budget guard: stopped before generation.')
@@ -224,7 +242,8 @@ def live(file):
             micro = usage['input_tokens']+5*usage['output_tokens']
             spent += micro
             row = {**t,'raw':raw, **scores,
-                   'model':result['model'],'usage':usage,'microdollars':micro}
+                   'model':result['model'],'usage':usage,'microdollars':micro,
+                   'api_schema': 'output_config' in payload}
             print(json.dumps(row),file=fp,flush=True)
             rows.append(row)
             if result['model'] != MODEL or usage['input_tokens']>MAX_IN or usage['output_tokens']>MAX_OUT:
@@ -266,6 +285,7 @@ if __name__ == '__main__':
     modes.add_argument('--check',action='store_true')
     modes.add_argument('--manifest',action='store_true')
     modes.add_argument('--run',type=Path)
+    modes.add_argument('--run-structured',type=Path)
     modes.add_argument('--replay',type=Path)
     args = parser.parse_args()
     try:
@@ -277,7 +297,7 @@ if __name__ == '__main__':
             print(json.dumps(replay(args.replay),indent=2))
         else:
             self_test()
-            live(args.run)
+            live(args.run_structured or args.run, structured=args.run_structured is not None)
     except urllib.error.HTTPError as error:
         sys.exit(f'Anthropic HTTP {error.code}; stopped, no retry.')
     except (urllib.error.URLError, TimeoutError):
