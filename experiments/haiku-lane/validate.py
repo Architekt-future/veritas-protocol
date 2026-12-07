@@ -40,3 +40,4 @@ if __name__ == "__main__":
     except (ValueError, OSError, IndexError):
         sys.exit("Rejected Haiku lane request")
     print("Validated dry-run request:", key)
+# Harmless change to verify code-owner review is required.
