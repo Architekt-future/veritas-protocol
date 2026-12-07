@@ -1,0 +1,41 @@
+name: Haiku request lane (offline)
+on:
+  pull_request_target:
+    types: [opened, synchronize]
+    branches: [luna/haiku-runs]
+permissions:
+  contents: read
+concurrency:
+  group: haiku-request-lane-offline
+  cancel-in-progress: false
+jobs:
+  dry-run:
+    if: >-
+      github.repository == 'Architekt-future/veritas-protocol' &&
+      github.ref == 'refs/heads/luna/haiku-runs' &&
+      github.event.pull_request.head.repo.full_name == 'Architekt-future/veritas-protocol' &&
+      github.event.pull_request.head.ref == 'luna/haiku-requests' &&
+      github.event.pull_request.base.repo.full_name == 'Architekt-future/veritas-protocol' &&
+      github.actor == 'Architekt-future' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch and verify trusted plan; read submitted JSON without checking out request code
+        env:
+          BASE_SHA: ${{ github.sha }}
+          REQUEST_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$REQUEST_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init -q
+          origin=https://github.com/Architekt-future/veritas-protocol.git
+          git fetch -q --depth=1 --no-tags "$origin" "$BASE_SHA" "$REQUEST_SHA"
+          git checkout -q --detach "$BASE_SHA"
+          test "$(git rev-parse HEAD)" = "$BASE_SHA"
+          entry="$(git ls-tree "$REQUEST_SHA" -- run-request.json)"
+          [[ "$entry" =~ ^100644[[:space:]]blob[[:space:]][0-9a-f]{40}[[:space:]]run-request\.json$ ]]
+          test "$(git cat-file -s "$REQUEST_SHA:run-request.json")" -le 1024
+          git cat-file blob "$REQUEST_SHA:run-request.json" > "$RUNNER_TEMP/haiku-request.json"
+          python3 -B -m unittest discover -s experiments/haiku-lane -p 'test_*.py'
+          python3 -B experiments/haiku-lane/validate.py "$RUNNER_TEMP/haiku-request.json"
+          python3 -B experiments/revocation-offline/depth_v2.py --check
