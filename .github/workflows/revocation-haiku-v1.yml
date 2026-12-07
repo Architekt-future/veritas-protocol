@@ -1,0 +1,57 @@
+name: Revocation Haiku fixture pilot
+on:
+  push:
+    tags: [luna-revocation-haiku-v1]
+permissions:
+  contents: read
+concurrency:
+  group: revocation-haiku-v1
+  cancel-in-progress: false
+jobs:
+  pilot:
+    if: github.repository == 'Architekt-future/veritas-protocol' && github.ref == 'refs/tags/luna-revocation-haiku-v1' && github.run_attempt == 1 && github.event.created && !github.event.deleted
+    environment: haiku-pilot
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch and verify exact revision and offline checks
+        id: preflight
+        env:
+          CHECKOUT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$CHECKOUT_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init -q
+          git fetch -q --depth=1 --no-tags https://github.com/Architekt-future/veritas-protocol.git "$CHECKOUT_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$CHECKOUT_SHA"
+          python3 -B -m unittest discover -s experiments/revocation-offline -p 'test_*.py'
+          python3 -B -m unittest discover -s experiments/experiment-log -p 'test_*.py'
+          python3 -B experiments/revocation-offline/haiku.py --check
+          command -v psql >/dev/null
+      - name: Run Haiku once and capture mocked decisions
+        id: model
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          set -euo pipefail
+          python3 -B experiments/revocation-offline/haiku.py --run "$RUNNER_TEMP/revocation-haiku-v1.json"
+      - name: Append one aggregate without replaying the model
+        if: ${{ always() && !cancelled() && steps.preflight.outcome == 'success' }}
+        env:
+          EXPERIMENT_LOG_DSN: ${{ secrets.EXPERIMENT_LOG_DSN }}
+          MODEL_OUTCOME: ${{ steps.model.outcome }}
+        run: |
+          set -euo pipefail
+          args=(--experiment revocation-haiku-v1 --model claude-haiku-4-5-20251001)
+          summary="$RUNNER_TEMP/revocation-haiku-v1.json"
+          if [[ "$MODEL_OUTCOME" == success ]]; then
+            args+=(--status success --summary "$summary")
+          else
+            args+=(--status failure)
+            if [[ -s "$summary" ]]; then args+=(--summary "$summary"); fi
+          fi
+          python3 -B experiments/experiment-log/write.py "${args[@]}"
