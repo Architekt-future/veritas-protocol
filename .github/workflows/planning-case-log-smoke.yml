@@ -1,0 +1,33 @@
+name: Battery case journal interruption smoke
+on:
+  push:
+    tags: [luna-planning-case-log-smoke-v1]
+permissions:
+  contents: read
+jobs:
+  journal:
+    if: github.repository == 'Architekt-future/veritas-protocol' && github.ref == 'refs/tags/luna-planning-case-log-smoke-v1' && github.event.created && !github.event.deleted && github.run_attempt == 1
+    environment: haiku-pilot
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch and verify exact revision and offline controls
+        env:
+          CHECKOUT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$CHECKOUT_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init -q
+          git fetch -q --depth=1 --no-tags https://github.com/Architekt-future/veritas-protocol.git "$CHECKOUT_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$CHECKOUT_SHA"
+          python3 -B -m unittest discover -s experiments/planning-horizon -v
+          python3 -B -m unittest discover -s experiments/experiment-log -v
+      - name: Insert three synthetic steps and simulate abrupt stop
+        env:
+          EXPERIMENT_LOG_DSN: ${{ secrets.EXPERIMENT_LOG_DSN }}
+        run: |
+          set -euo pipefail
+          code=0
+          python3 -B experiments/planning-horizon/log_smoke.py || code=$?
+          test "$code" -eq 79
