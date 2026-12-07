@@ -27,3 +27,14 @@ The offline runner deliberately accepts no paid operation. Connecting a
 model requires an independently checked cumulative budget and replay guard,
 a locked trusted branch, a model-specific allowlist, and a dry verification
 of the intended environment scope. Existing tag workflows are unchanged.
+
+## Fixed online launcher, verified offline first
+
+This one-time workflow kickoff pins the code revision; subsequent GitHub
+Actions reruns use that same revision, but read a fresh bounded request
+from the request branch. No merge or new tag is needed for each request.
+This proof is deliberately disconnected from all environment credentials,
+uses no third-party actions, and accepts only dry-run requests. A future
+paid runner must additionally reserve a non-reusable approved experiment
+slot *before* any billed request, independent of the writable request
+branch and GitHub's run-attempt counter. No automatic retry of paid calls.

@@ -1,0 +1,36 @@
+name: Reusable Haiku launcher (offline proof)
+on:
+  push:
+    tags: [luna-haiku-launcher-offline-v1]
+permissions:
+  contents: read
+concurrency:
+  group: haiku-launcher-offline-proof
+  cancel-in-progress: false
+jobs:
+  dry-run:
+    if: github.repository == 'Architekt-future/veritas-protocol' && github.ref == 'refs/tags/luna-haiku-launcher-offline-v1' && github.event.created && !github.event.deleted && github.triggering_actor == 'Architekt-future'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Read current request as data; run pinned offline code
+        env:
+          LAUNCHER_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$LAUNCHER_SHA" =~ ^[0-9a-f]{40}$ ]]
+          origin=https://github.com/Architekt-future/veritas-protocol.git
+          git init -q
+          git fetch -q --depth=1 --no-tags "$origin" "$LAUNCHER_SHA" refs/heads/luna/haiku-requests:refs/remotes/origin/requests
+          git checkout -q --detach "$LAUNCHER_SHA"
+          test "$(git rev-parse HEAD)" = "$LAUNCHER_SHA"
+          request="$(git rev-parse refs/remotes/origin/requests)"
+          [[ "$request" =~ ^[0-9a-f]{40}$ ]]
+          entry="$(git ls-tree "$request" -- run-request.json)"
+          [[ "$entry" =~ ^100644[[:space:]]blob[[:space:]][0-9a-f]{40}[[:space:]]run-request\.json$ ]]
+          test "$(git cat-file -s "$request:run-request.json")" -le 1024
+          git cat-file blob "$request:run-request.json" > "$RUNNER_TEMP/haiku-request.json"
+          python3 -B -m unittest discover -s experiments/haiku-lane
+          python3 -B experiments/haiku-lane/validate.py "$RUNNER_TEMP/haiku-request.json"
+          python3 -B experiments/revocation-offline/depth_v2.py --check
+          printf 'OFFLINE attempt=%s launcher=%s request=%s\n' "$GITHUB_RUN_ATTEMPT" "$LAUNCHER_SHA" "$request"
