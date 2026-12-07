@@ -1,0 +1,50 @@
+name: Fixed Haiku launch lane
+on:
+  push:
+    tags: [luna-haiku-fixed-v1]
+permissions:
+  contents: read
+concurrency:
+  group: haiku-fixed-lane
+  cancel-in-progress: false
+
+jobs:
+  lane:
+    if: github.repository == 'Architekt-future/veritas-protocol' && github.ref == 'refs/tags/luna-haiku-fixed-v1' && github.ref_protected && github.actor == 'Architekt-future' && github.triggering_actor == 'Architekt-future' && github.event.created && !github.event.deleted
+    environment: haiku-pilot
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Fetch fixed code and separately read request blob
+        shell: bash
+        env:
+          FIXED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$FIXED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init -q
+          origin=https://github.com/Architekt-future/veritas-protocol.git
+          git fetch -q --no-tags --depth=1 "$origin" "$FIXED_SHA" refs/heads/luna/haiku-requests:refs/remotes/origin/requests
+          git checkout -q --detach "$FIXED_SHA"
+          test "$(git rev-parse HEAD)" = "$FIXED_SHA"
+          req="$(git rev-parse refs/remotes/origin/requests)"
+          [[ "$req" =~ ^[0-9a-f]{40}$ ]]
+          entry="$(git ls-tree "$req" -- run-request.json)"
+          [[ "$entry" =~ ^100644[[:space:]]blob[[:space:]][0-9a-f]{40}[[:space:]]run-request\.json$ ]]
+          test "$(git cat-file -s "$req:run-request.json")" -le 1024
+          git cat-file blob "$req:run-request.json" > "$RUNNER_TEMP/fixed-request.json"
+          printf '%s\n' "$req" > "$RUNNER_TEMP/fixed-request.sha"
+          python3 -I -B -m unittest discover -s experiments/haiku-fixed
+          python3 -I -B -m unittest discover -s experiments/experiment-log
+          command -v psql >/dev/null
+      - name: Confirm one-time reservation and step journal
+        id: reserve
+        env:
+          EXPERIMENT_LOG_DSN: ${{ secrets.EXPERIMENT_LOG_DSN }}
+        run: python3 -I -B experiments/haiku-fixed/gate.py
+      - name: Execute only the pinned equal-permission plan
+        if: steps.reserve.outputs.plan == 'equal-permission'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EXPERIMENT_LOG_DSN: ${{ secrets.EXPERIMENT_LOG_DSN }}
+        run: python3 -I -B experiments/haiku-fixed/equal_permission.py
