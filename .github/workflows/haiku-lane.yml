@@ -1,0 +1,34 @@
+name: Haiku protected lane
+on:
+  push:
+    branches: [luna/haiku-runs]
+    paths: [run-request.json, .github/workflows/haiku-lane.yml]
+permissions:
+  contents: read
+concurrency:
+  group: haiku-protected-lane
+  cancel-in-progress: false
+jobs:
+  dry-run:
+    if: github.repository == 'Architekt-future/veritas-protocol' && github.ref == 'refs/heads/luna/haiku-runs' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch the exact tested branch commit
+        env:
+          REQUEST_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$REQUEST_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init -q
+          git fetch -q --depth=1 --no-tags https://github.com/Architekt-future/veritas-protocol.git "$REQUEST_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$REQUEST_SHA"
+      - name: Validate data-only request and check locally, without credentials
+        run: |
+          set -euo pipefail
+          python3 -B -m unittest discover -s experiments/revocation-offline -p 'test_*.py'
+          python3 -B -m unittest discover -s experiments/experiment-log -p 'test_*.py'
+          python3 -B -m unittest discover -s experiments/haiku-lane -p 'test_*.py'
+          python3 -B experiments/haiku-lane/validate.py run-request.json
+          python3 -B experiments/revocation-offline/depth_v2.py --check
