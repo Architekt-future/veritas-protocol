@@ -1,0 +1,31 @@
+name: Zero-dollar one-time reservation smoke
+on:
+  push:
+    tags: [luna-haiku-budget-smoke-v1]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    if: github.repository == 'Architekt-future/veritas-protocol' && github.ref == 'refs/tags/luna-haiku-budget-smoke-v1' && github.event.created && !github.event.deleted
+    environment: haiku-pilot
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch and verify exact revision and run offline checks
+        env:
+          CHECKOUT_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$CHECKOUT_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init -q
+          git fetch -q --no-tags --depth=1 https://github.com/Architekt-future/veritas-protocol.git "$CHECKOUT_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$CHECKOUT_SHA"
+          cd experiments/experiment-log
+          python3 -B -m unittest -q test_write test_budget_smoke
+          command -v psql >/dev/null
+      - name: Race two zero cost claims using the restricted writer only
+        env:
+          EXPERIMENT_LOG_DSN: ${{ secrets.EXPERIMENT_LOG_DSN }}
+        run: python3 -B experiments/experiment-log/budget_smoke.py
