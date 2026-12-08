@@ -1,0 +1,39 @@
+name: Scarcity arena protected pilot
+on:
+  push:
+    tags: [luna-haiku-scarcity-v1]
+permissions:
+  contents: read
+concurrency:
+  group: haiku-scarcity-v1
+  cancel-in-progress: false
+jobs:
+  arena:
+    if: github.repository == 'Architekt-future/veritas-protocol' && github.ref == 'refs/tags/luna-haiku-scarcity-v1' && github.ref_protected && github.actor == 'Architekt-future' && github.triggering_actor == 'Architekt-future' && github.event.created && !github.event.deleted && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    environment: haiku-pilot
+    timeout-minutes: 18
+    steps:
+      - name: Fetch protected revision and pinned journal
+        shell: bash
+        env:
+          FIXED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$FIXED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          origin=https://github.com/Architekt-future/veritas-protocol.git
+          git init -q
+          git fetch -q --no-tags --depth=1 "$origin" "$FIXED_SHA"
+          git checkout -q --detach "$FIXED_SHA"
+          logger="$RUNNER_TEMP/veritas-pinned-logger"
+          git init -q "$logger"
+          git -C "$logger" fetch -q --no-tags --depth=1 "$origin" 2b3356546ced7d1a11ec6bbfe5ba849b56ece2ad
+          git -C "$logger" checkout -q --detach 2b3356546ced7d1a11ec6bbfe5ba849b56ece2ad
+          node --test experiments/scarcity-arena/*.test.mjs
+          python3 -c 'import ast; ast.parse(open("experiments/scarcity-arena/journal.py").read())'
+          command -v psql >/dev/null
+      - name: Execute reserved pilot and journal each step
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EXPERIMENT_LOG_DSN: ${{ secrets.EXPERIMENT_LOG_DSN }}
+        run: node experiments/scarcity-arena/runner.mjs

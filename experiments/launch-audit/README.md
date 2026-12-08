@@ -1,0 +1,74 @@
+# Launch audit: Veritas experiments
+
+## Observed paths
+
+- **Write:** the GitHub App could read but returned 403 for a contents write.
+  The owner's existing Git credential helper pushed the narrow experiment
+  branch; the remote SHA was independently checked. No change to main.
+- **Test:** local unit tests did not establish that GitHub could run the
+  same plan or parse the Python sidecar. The new secretless branch check
+  runs on push, with read-only permissions, no deployment environment,
+  no credentials, no API calls and no changes to scientific criteria.
+- **Launch:** the older protected launcher loaded a new request and
+  skipped a duplicate, then ran its single fixed paid plan. It cannot run
+  newly invented plans. The environment had zero allowed branches and
+  17 exact allowed tags; the scarcity tag was not among them. Push
+  approval is unrelated to these settings. Tag creation is not a test.
+- **Recovery:** the GitHub integration could not re-run the older workflow
+  (403). The owner's browser did. Re-running is tied to the original
+  workflow revision and the 30-day window, not a durable queue.
+- **Journal:** verify actual GitHub job steps and the Supabase reservation,
+  case events and digest separately. A green no-op is not a model result.
+  A reserved slot with no final digest is not permission to retry.
+
+## Changes and reproducibility
+
+The independent branch workflow tests all scarcity cases and the launch-state
+classifier before any paid setup. The read-only classifier consumes only
+observed facts (never credentials) and names one next step. It never writes
+a setting, creates a tag, reserves money or starts a run. Free-form push
+approval cannot substitute for witnessed tag protection or environment access.
+
+    node --test experiments/launch-audit/route.test.mjs
+    node experiments/launch-audit/route.mjs scarcity-v1 evidence.json
+
+For evidence, use codeSha, tagSha (null means verified absent), explicit
+verifiedExactProtection and verifiedExactEnvironmentTag (true only when read
+back), grantMicrousd, runStatus, claimed and modelResult. Unknown is not yes.
+
+## Next infrastructure change, not enabled by this audit
+
+Use one reviewed protected launcher release with a bounded catalogue of
+synthetic plans. Each request transfers a plan ID only; no source files,
+URLs, prompt text, model switches or secret-bearing deployment access.
+Each new plan version needs code review, but requests within the reviewed
+catalogue should not need a new tag. Keep the environment scoped to the
+exact launcher release, not to the writable request branch. Use a single
+bounded reservation per slot and explicit reconciliation of incomplete runs.
+A durable dispatcher must pass a zero-cost duplicate/replay rehearsal and
+have an authorized invocation path that does not depend on a human's browser.
+Do not add branch secrets or replace the existing one-shot protections.
+
+## Shared catalogue smoke test (no API)
+
+```sh
+node --test experiments/launch-audit/catalogue.test.mjs
+node experiments/launch-audit/catalogue-smoke.mjs /tmp/new-launch-journal.jsonl
+```
+
+The only input on the data channel is canonical JSON with one field, e.g.
+`{"scenario":"scarcity-arena-v1"}` (no trailing newline). A fixed catalogue
+owns the revision, request count, cost bound and stage counts; the request
+cannot choose code, an executable path, a ref, or a budget. A separate
+authorization must match the catalogue amount exactly. The smoke command
+simulates 48 arena requests and 128 continuity requests, then replays
+the first request to verify that it is not charged or executed twice.
+
+This verifies a single-process reference state machine and a local case
+journal, not a protected deployable launcher. Synthetic case IDs are not
+research data. Production needs a pinned reviewed dispatcher, independent
+grants, one atomic global-budget/one-use claim in durable storage, durable
+case events, whole-envelope token preflight, and interrupt/replay tests
+across processes. Nothing in this prototype changes existing workflows,
+secrets, tags, scopes, DB records, or bills. The two example caps sum to
+236,544 microdollars and are used only for the zero-spend simulation.

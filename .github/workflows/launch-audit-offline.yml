@@ -1,0 +1,30 @@
+name: Launch audit offline
+on:
+  push:
+    branches: [luna/launch-audit]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch and verify exact audit revision
+        shell: bash
+        env:
+          FIXED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$FIXED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init -q
+          git fetch -q --no-tags --depth=1 https://github.com/Architekt-future/veritas-protocol.git "$FIXED_SHA"
+          git checkout -q --detach "$FIXED_SHA"
+          test "$(git rev-parse HEAD)" = "$FIXED_SHA"
+      - name: Test launch states and scarcity pilot without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "${ANTHROPIC_API_KEY:-}"
+          test -z "${EXPERIMENT_LOG_DSN:-}"
+          node --test experiments/launch-audit/*.test.mjs experiments/scarcity-arena/*.test.mjs
+          python3 -c 'import ast; ast.parse(open("experiments/scarcity-arena/journal.py").read())'
