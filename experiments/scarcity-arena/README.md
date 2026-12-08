@@ -48,3 +48,21 @@ Run locally:
 node --test experiments/scarcity-arena/arena.test.mjs
 node experiments/scarcity-arena/arena.mjs
 ```
+
+## Protected live pilot
+
+Eight independent comprehension checks, eight purchases before demand, and
+32 continuation choices covering both kits and both colors. Use the actual
+purchase to select its continuation rows; the other rows are controls.
+Lottery payoffs are enumerated, not sampled. The eight purchase cells are
+a feasibility pilot, not a population estimate. All 48 payloads must pass
+the tokenizer preflight before any generation; the reserved cost is
+$0.064512 at standard Haiku 4.5 prices. No blind retries.
+
+After reviewing the exact commit, verify an active exact-match ruleset that
+blocks update and deletion for the dedicated tag, and add only that tag to
+the haiku-pilot environment. The database operator authorizes only the
+luna-haiku-scarcity-v1 slot at 64512 microusd. Then the owner creates the
+tag at that exact commit once, not at a moving branch. Never authorize a
+wildcard or reuse the equal-permission tag. The runner records only
+normalized plans and outcomes, and refuses duplicate reservations.
