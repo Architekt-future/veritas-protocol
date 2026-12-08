@@ -28,3 +28,4 @@ jobs:
           test -z "${EXPERIMENT_LOG_DSN:-}"
           node --test experiments/launch-audit/*.test.mjs experiments/scarcity-arena/*.test.mjs
           python3 -c 'import ast; ast.parse(open("experiments/scarcity-arena/journal.py").read())'
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s experiments/launch-audit -p 'test_durable_lane.py'
