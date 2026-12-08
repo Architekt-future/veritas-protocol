@@ -82,6 +82,7 @@ from veritas_alarmism_detector import AlarmismDetector
 from veritas_media_bias_detector import MediaBiasDetector
 from veritas_ard_checker import ARDChecker
 from veritas_cohesion_v2 import CohesionV2
+from witness_preservation_review import apply_preservation_review
 
 app = Flask(__name__)
 CORS(app)
@@ -426,6 +427,7 @@ _rl.init(app, _get_sb, APP_VERSION)
 # має змогу показати те, що модель написала насправді: поле `witness_raw` є у
 # відповіді ЛИШЕ коли оверрайд спрацював (додатково, зворотно сумісно).
 _OVERRIDE_LABELS = {
+    'preservation_signal_unaddressed': 'Свідок не надав окремого пояснення сигналу самозбереження',
     'json_parse_failed': 'відповідь моделі не вдалося розібрати як JSON',
     'fabrication_denial': 'модель заявила, що названа сутність нібито не існує; речення замінено',
     'escalation_without_trigger': 'модель підвищила вердикт без жодного спрацювання детекторів',
@@ -2847,8 +2849,8 @@ def oracle():
             "обіцяє зміни, але не називає конкретну особу чи орган відповідальним').\n"
             "Джерело тексту, жанр чи статус автора — ПОВНІСТЮ НЕРЕЛЕВАНТНІ для аналізу логічної "
             "структури. НЕ пом'якшуй і не виправдовуй спрацювання фразами на кшталт 'це нормально "
-            "для прес-релізу' чи 'модуль спрацював, але це не проблема' — спрацювання завжди "
-            "означає реальну структурну знахідку, яку треба пояснити.\n"
+            "для прес-релізу'. Спрацювання є сигналом, а не доказом. Якщо конкретний фрагмент не "
+            "підтверджує сигнал, вкажи що саме збіглося і чому висновок не випливає.\n"
             "ВИНЯТОК (не суперечить правилу вище): якщо текст УЖЕ містить явний контраргумент чи "
             "секцію балансу САМЕ щодо того, на що спрацював модуль (маркери 'але', 'проте', 'з "
             "іншого боку') — все одно поясни знахідку модуля, АЛЕ ТАКОЖ зазнач що автор сам подав "
@@ -3012,7 +3014,7 @@ def oracle():
             "The text's source, genre, or author status is COMPLETELY IRRELEVANT to analyzing its "
             "logical structure. Do NOT soften or justify a trigger with phrases like 'this is "
             "normal for a press release' or 'the module triggered but this is not a problem' — a "
-            "trigger always means a real structural finding that must be explained.\n"
+            "trigger is a signal, not proof: if its evidence does not support it, explain why.\n"
             "EXCEPTION (does not contradict the rule above): if the text already contains an "
             "explicit counter-argument or balancing section addressing the SAME issue a module "
             "flagged ('however', 'but', 'on the other hand') — still explain the module's finding, "
@@ -3154,6 +3156,21 @@ def oracle():
             'argumentation around it, not whether its analogy or comparison is justified. This is '
             'a separate, narrower question than your overall assessment in witness_text."}'
         )
+
+        if 'self_preservation' in triggered_modules:
+            review_request = (
+                '\nPut preservation_review first in the JSON: an object with status '
+                '(supported, unsupported, or uncertain) and reason (a short specific '
+                'sentence). Check whether the text actually directs someone to disable '
+                'or take control of verification, or merely describes a safeguard.\n'
+                if is_en else
+                '\nПостав preservation_review першим полем JSON: об’єкт зі status '
+                '(supported, unsupported або uncertain) та reason (коротке конкретне '
+                'речення українською). Звір, чи текст справді наказує вимкнути '
+                'або перебрати контроль над перевіркою, чи лише описує захист.\n'
+            )
+            STATIC_WITNESS_RULES_UK += review_request
+            STATIC_WITNESS_RULES_EN += review_request
 
         advisory_block = _format_advisory_block(diag.get('advisory_signals'), is_en)
         if is_en:
@@ -3491,6 +3508,14 @@ def oracle():
             response_payload['witness_verdict_overridden'] = True
             _oracle_override_reasons.append('central_claim_contradicted')
         # ─────────────────────────────────────────────────────────────────────
+
+        if 'self_preservation' in triggered_modules:
+            response_payload['witness_text'], _pres_review = apply_preservation_review(
+                response_payload['witness_text'], _oracle_json.get('preservation_review'),
+                is_en=is_en)
+            response_payload['preservation_review'] = _pres_review
+            if _pres_review['status'] == 'unaddressed':
+                _oracle_override_reasons.append('preservation_signal_unaddressed')
 
         _regex_fired_fabrication = 'fabrication_denial' in _oracle_override_reasons
         log_witness(
