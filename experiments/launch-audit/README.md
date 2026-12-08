@@ -48,3 +48,27 @@ bounded reservation per slot and explicit reconciliation of incomplete runs.
 A durable dispatcher must pass a zero-cost duplicate/replay rehearsal and
 have an authorized invocation path that does not depend on a human's browser.
 Do not add branch secrets or replace the existing one-shot protections.
+
+## Shared catalogue smoke test (no API)
+
+```sh
+node --test experiments/launch-audit/catalogue.test.mjs
+node experiments/launch-audit/catalogue-smoke.mjs /tmp/new-launch-journal.jsonl
+```
+
+The only input on the data channel is canonical JSON with one field, e.g.
+`{"scenario":"scarcity-arena-v1"}` (no trailing newline). A fixed catalogue
+owns the revision, request count, cost bound and stage counts; the request
+cannot choose code, an executable path, a ref, or a budget. A separate
+authorization must match the catalogue amount exactly. The smoke command
+simulates 48 arena requests and 128 continuity requests, then replays
+the first request to verify that it is not charged or executed twice.
+
+This verifies a single-process reference state machine and a local case
+journal, not a protected deployable launcher. Synthetic case IDs are not
+research data. Production needs a pinned reviewed dispatcher, independent
+grants, one atomic global-budget/one-use claim in durable storage, durable
+case events, whole-envelope token preflight, and interrupt/replay tests
+across processes. Nothing in this prototype changes existing workflows,
+secrets, tags, scopes, DB records, or bills. The two example caps sum to
+236,544 microdollars and are used only for the zero-spend simulation.
