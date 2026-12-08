@@ -96,3 +96,25 @@ database or filesystem administrator. The process does not call Haiku, change
 hosted permissions, or reserve any actual money. A production rollout still
 requires independently verifying the same invariants on its authorized protected
 launcher and hosted database; no automatic retries of incomplete paid slots.
+
+## PostgreSQL reservation rehearsal (disposable loopback only)
+
+The PostgreSQL reference serializes reservations on the single budget row;
+a reservation, its budget deduction, and its initial audit event all commit
+together. The fixture accepts two synthetic grants sharing one cap and has
+no credentialed workflow or model adapter. It is not a Supabase migration.
+
+On a freshly initialized PostgreSQL cluster bound only to 127.0.0.1, create
+the database `veritas_disposable_lab` as the local OS role. In that database
+only, configure the guard:
+
+    CREATE TABLE public.veritas_disposable_lab_guard (marker text);
+    INSERT INTO public.veritas_disposable_lab_guard VALUES ('local-only');
+
+    python3 experiments/launch-audit/pg-rehearsal.py /path/to/psql 25436
+
+The runner uses separate psql connections and a fresh random test schema,
+then drops only that schema. It refuses to run without the explicit marker
+and ignores inherited PostgreSQL connection/credential variables. Tested on
+PostgreSQL 17.12. This demonstrates transaction behavior, not production
+role grants, remote crash recovery, a hosted migration, or a paid launch.
