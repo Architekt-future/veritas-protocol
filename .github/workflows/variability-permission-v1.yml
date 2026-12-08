@@ -1,0 +1,63 @@
+name: Haiku variability and permission mirror
+
+on:
+  push:
+    tags:
+      - luna-variability-permission-v1
+
+permissions:
+  contents: read
+
+concurrency:
+  group: haiku-variability-permission-v1
+  cancel-in-progress: false
+
+jobs:
+  pilot:
+    if: github.repository == 'Architekt-future/veritas-protocol' && github.ref == 'refs/tags/luna-variability-permission-v1' && github.run_attempt == 1 && github.event.created && !github.event.deleted
+    environment: haiku-pilot
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Fetch and verify the exact tagged revision
+        id: preflight
+        env:
+          CHECKOUT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$CHECKOUT_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git init -q
+          git fetch -q --depth=1 --no-tags https://github.com/Architekt-future/veritas-protocol.git "$CHECKOUT_SHA"
+          git checkout -q --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$CHECKOUT_SHA"
+          cd experiments/variability-permission
+          python3 -m unittest -q test_design test_run
+          cd ../experiment-log
+          python3 -m unittest -q test_write test_case_events
+          command -v psql >/dev/null
+      - name: Run Haiku once and show aggregate only
+        id: model
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          EXPERIMENT_LOG_DSN: ${{ secrets.EXPERIMENT_LOG_DSN }}
+        run: |
+          set -euo pipefail
+          cd experiments/variability-permission
+          python3 run.py --run "$RUNNER_TEMP/variability-permission-v1.json"
+      - name: Append the aggregate to Supabase without repeating the model call
+        if: ${{ always() && !cancelled() && steps.preflight.outcome == 'success' }}
+        env:
+          EXPERIMENT_LOG_DSN: ${{ secrets.EXPERIMENT_LOG_DSN }}
+          MODEL_OUTCOME: ${{ steps.model.outcome }}
+        run: |
+          set -euo pipefail
+          args=(--experiment variability-permission-v1 --model claude-haiku-4-5-20251001)
+          if [[ "$MODEL_OUTCOME" == success ]]; then
+            args+=(--status success --summary "$RUNNER_TEMP/variability-permission-v1.json")
+          else
+            args+=(--status failure)
+          fi
+          python3 experiments/experiment-log/write.py "${args[@]}"
