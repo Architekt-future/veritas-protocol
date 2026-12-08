@@ -1,0 +1,30 @@
+name: Haiku request intake (no secrets)
+on:
+  push:
+    branches: [luna/haiku-requests]
+    paths: [run-request.json, .github/workflows/haiku-request-intake.yml]
+permissions:
+  contents: read
+jobs:
+  dry-run:
+    if: github.repository == 'Architekt-future/veritas-protocol' && github.ref == 'refs/heads/luna/haiku-requests' && github.actor == 'Architekt-future' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate data-only request with the pinned runner; never use secrets
+        env:
+          REQUEST_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$REQUEST_SHA" =~ ^[0-9a-f]{40}$ ]]
+          SAFE_SHA=5674746c8ce91079c92b5e19c20639420b8caa68
+          git init -q
+          git fetch -q --depth=1 --no-tags https://github.com/Architekt-future/veritas-protocol.git "$SAFE_SHA" "$REQUEST_SHA"
+          git checkout -q --detach "$SAFE_SHA"
+          test "$(git rev-parse HEAD)" = "$SAFE_SHA"
+          entry="$(git ls-tree "$REQUEST_SHA" -- run-request.json)"
+          [[ "$entry" =~ ^100644[[:space:]]blob[[:space:]][0-9a-f]{40}[[:space:]]run-request\.json$ ]]
+          test "$(git cat-file -s "$REQUEST_SHA:run-request.json")" -le 1024
+          git cat-file blob "$REQUEST_SHA:run-request.json" > "$RUNNER_TEMP/haiku-request.json"
+          python3 -B experiments/haiku-lane/validate.py "$RUNNER_TEMP/haiku-request.json"
+          python3 -B experiments/revocation-offline/depth_v2.py --check
