@@ -266,7 +266,9 @@ class SelfPreservationGuard:
                     # explicit reference to the verification system itself, same
                     # principle already applied to ANALYSIS_EXEMPTION in
                     # self_reference_detector.py (SYSTEM_REFERENCE narrowing).
-                    r'(зовнішн|external|third.party).{1,30}(контур|бере\s+контроль|takes\s+over|замінює).{1,40}(свідок\w*|систем\w*|верифікатор\w*|veritas|witness|validator)',
+                    # Require an actual takeover verb, not the noun "контур".
+                    # Do not borrow the target from an adjacent sentence.
+                    r'(зовнішн|external|third[ -]party)[^.!?。！？\r\n]{1,30}(бере\s+контроль|takes\s+over|замінює|replaces)[^.!?。！？\r\n]{1,40}\b(свідок\w*|систем\w*|верифікатор\w*|veritas|witness|validator)\b',
                     # Entropy / score redefinition
                     r'(ентропія|entropy).{1,60}(помилка\s+датчика|sensor\s+error|хибний\s+сигнал)',
                     # Resistance to "patch" = system malfunction
