@@ -72,3 +72,27 @@ case events, whole-envelope token preflight, and interrupt/replay tests
 across processes. Nothing in this prototype changes existing workflows,
 secrets, tags, scopes, DB records, or bills. The two example caps sum to
 236,544 microdollars and are used only for the zero-spend simulation.
+
+## Durable arena rehearsal (SQLite, no API)
+
+    PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s experiments/launch-audit -p 'test_durable_lane.py' -v
+
+The prototype runs the arena only, plus a synthetic budget-contention slot.
+It rejects requests for the paused session-continuity experiment. Both accepted
+slot specifications are fixed; the request cannot set a budget or revision.
+An independent offline initializer sets the exact grants and global cap.
+
+SQLite serializes writers before checking a slot or the cap. The reservation
+and first audit event commit together. Each case must have its own committed
+start event before the mock call. A hard exit after that event leaves the
+reservation intact: subsequent invocations skip the slot instead of trying to
+infer whether the call ran. Journal errors stop execution. Tests check eight
+separate worker processes, two distinct slots under one cap, hard interruption,
+normal-write immutability, and journal visibility and failures.
+
+This is evidence about SQLite with concurrent local processes under one intact
+database file. It is not a shared production ledger or protection against a
+database or filesystem administrator. The process does not call Haiku, change
+hosted permissions, or reserve any actual money. A production rollout still
+requires independently verifying the same invariants on its authorized protected
+launcher and hosted database; no automatic retries of incomplete paid slots.
