@@ -1,0 +1,33 @@
+name: Protected launch review rehearsal
+on:
+  push:
+    branches: [luna/protected-launch-candidate]
+permissions:
+  contents: read
+jobs:
+  verify-review-boundary:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch exact tested commit
+        shell: bash
+        env:
+          FIXED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$FIXED_SHA" =~ ^[a-f0-9]{40}$ ]]
+          git init -q
+          git fetch -q --no-tags --depth=1 https://github.com/Architekt-future/veritas-protocol.git "$FIXED_SHA"
+          git checkout -q --detach "$FIXED_SHA"
+          test "$(git rev-parse HEAD)" = "$FIXED_SHA"
+          git init -q "$RUNNER_TEMP/arena-release"
+          git -C "$RUNNER_TEMP/arena-release" fetch -q --no-tags --depth=1 https://github.com/Architekt-future/veritas-protocol.git cade2f138691146760e5fc758db4c98c7e5a60b2
+          git -C "$RUNNER_TEMP/arena-release" checkout -q --detach cade2f138691146760e5fc758db4c98c7e5a60b2
+      - name: Test release admission without secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "${ANTHROPIC_API_KEY:-}"
+          test -z "${EXPERIMENT_LOG_DSN:-}"
+          node --test experiments/launch-audit/*.test.mjs experiments/scarcity-arena/*.test.mjs
+          node experiments/launch-audit/release-gate-smoke.mjs "$RUNNER_TEMP/arena-release"
