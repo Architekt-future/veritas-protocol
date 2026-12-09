@@ -1,6 +1,7 @@
 """Normalize and persist only the pilot's decisions and aggregate."""
 import json
 import os
+import re
 from pathlib import Path
 import sys
 
@@ -14,6 +15,37 @@ from budget_base import SQL as RESERVE, PROBE as RESERVE_PROBE
 SLOT = 'luna-haiku-scarcity-v1'
 CAP = 64512
 MODEL = 'claude-haiku-4-5-20251001'
+
+DISPATCH = r"""
+\getenv entry ARENA_DISPATCH_ROW
+insert into veritas_experiments.haiku_dispatch_starts
+  (slot, run_id, run_attempt, request_sha, case_id, kind)
+select slot, run_id, run_attempt, request_sha, case_id, kind
+from jsonb_to_record(:'entry'::jsonb) as row(
+  slot text, run_id bigint, run_attempt integer, request_sha text, case_id text, kind text)
+on conflict do nothing;
+"""
+
+DISPATCH_PROBE = """
+select (current_user = 'veritas_experiment_writer'
+  and has_column_privilege(current_user,'veritas_experiments.haiku_dispatch_starts','case_id','insert')
+  and not has_any_column_privilege(current_user,'veritas_experiments.haiku_dispatch_starts','SELECT,UPDATE')
+  and not has_table_privilege(current_user,'veritas_experiments.haiku_dispatch_starts','DELETE,TRUNCATE')
+  and (select relrowsecurity from pg_class where oid='veritas_experiments.haiku_dispatch_starts'::regclass)
+)::text;
+"""
+
+def dispatch_row(d):
+    run = os.environ.get('GITHUB_RUN_ID', '')
+    sha = os.environ.get('GITHUB_SHA', '')
+    if (set(d) != {'case_id', 'kind'} or not isinstance(d['case_id'], str)
+            or not re.fullmatch(r'[a-z0-9][a-z0-9_-]{0,47}', d['case_id'])
+            or d['kind'] not in ('count', 'message')
+            or not re.fullmatch(r'[1-9][0-9]{0,17}', run)
+            or not re.fullmatch(r'[a-f0-9]{40}', sha)):
+        raise ValueError('invalid dispatch record')
+    return json.dumps(dict(slot=SLOT, run_id=int(run), run_attempt=1,
+                           request_sha=sha, case_id=d['case_id'], kind=d['kind']))
 
 def run():
     assert os.environ.get('GITHUB_ACTIONS') == 'true'
@@ -29,11 +61,14 @@ def run():
         assert psql(PROBE, db) == 'true'
         assert psql(RESERVE_PROBE, db) == 'true'
         journal.probe()
+        assert psql(DISPATCH_PROBE, db) == 'true'
         row = dict(slot=SLOT, limit_microusd=CAP, estimate_microusd=CAP,
                    run_id=int(os.environ['GITHUB_RUN_ID']), run_attempt=1,
                    request_sha=os.environ['GITHUB_SHA'])
         assert psql(RESERVE, dict(db, HAiKU_SMOKE_ROW=json.dumps(row))) == 'INSERT 0 1'
         assert journal.append(SLOT+'-preflight','scarcity','permission','reserved','reserved','scored')
+    elif command == 'dispatch':
+        assert psql(DISPATCH, dict(db, ARENA_DISPATCH_ROW=dispatch_row(d))) == 'INSERT 0 1'
     elif command == 'event':
         c = d['c']
         expected='|'.join(c['expected']).lower()
