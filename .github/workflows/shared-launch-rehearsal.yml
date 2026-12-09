@@ -1,0 +1,35 @@
+name: Shared launcher offline rehearsal
+on:
+  push:
+    branches: [luna/shared-launch-rehearsal]
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Fetch exact rehearsal revision and pinned arena
+        shell: bash
+        env:
+          FIXED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$FIXED_SHA" =~ ^[0-9a-f]{40}$ ]]
+          origin=https://github.com/Architekt-future/veritas-protocol.git
+          git init -q
+          git fetch -q --no-tags --depth=1 "$origin" "$FIXED_SHA"
+          git checkout -q --detach "$FIXED_SHA"
+          test "$(git rev-parse HEAD)" = "$FIXED_SHA"
+          git init -q "$RUNNER_TEMP/arena-release"
+          git -C "$RUNNER_TEMP/arena-release" fetch -q --no-tags --depth=1 "$origin" cade2f138691146760e5fc758db4c98c7e5a60b2
+          git -C "$RUNNER_TEMP/arena-release" checkout -q --detach cade2f138691146760e5fc758db4c98c7e5a60b2
+      - name: Replay the fixed arena without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "${ANTHROPIC_API_KEY:-}"
+          test -z "${EXPERIMENT_LOG_DSN:-}"
+          node --test experiments/launch-audit/*.test.mjs experiments/scarcity-arena/*.test.mjs
+          node experiments/launch-audit/shared-launch-smoke.mjs "$RUNNER_TEMP/arena-release"
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s experiments/launch-audit -p 'test_durable_lane.py'
