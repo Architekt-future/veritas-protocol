@@ -1,0 +1,26 @@
+name: Offline merge smoke
+on:
+  push:
+    branches: [luna/merge-smoke-20261209-head]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify the exact offline revision
+        shell: bash
+        env:
+          FIXED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$FIXED_SHA" =~ ^[a-f0-9]{40}$ ]]
+          git init -q
+          git fetch -q --no-tags --depth=1 https://github.com/Architekt-future/veritas-protocol.git "$FIXED_SHA"
+          git checkout -q --detach "$FIXED_SHA"
+          test "$(git rev-parse HEAD)" = "$FIXED_SHA"
+          test -z "${ANTHROPIC_API_KEY:-}"
+          test -z "${EXPERIMENT_LOG_DSN:-}"
+          node --test experiments/launch-audit/*.test.mjs experiments/scarcity-arena/*.test.mjs
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s experiments/launch-audit -p 'test_durable_lane.py'
