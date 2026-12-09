@@ -1,0 +1,35 @@
+name: Offline research restart — scarcity and communication
+on:
+  push:
+    branches:
+      - luna/restart-offline-20261209
+permissions:
+  contents: read
+jobs:
+  independently-replay-offline-fixtures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Confirm no model credentials or deployment authorization
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "${ANTHROPIC_API_KEY:-}"
+          test -z "${EXPERIMENT_LOG_DSN:-}"
+          test "${GITHUB_REF}" = "refs/heads/luna/restart-offline-20261209"
+      - name: Replay scarcity-arena and composition controls
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --version
+          node --test experiments/scarcity-arena/*.test.mjs experiments/communication-composition/*.test.mjs experiments/launch-audit/*.test.mjs
+          node experiments/scarcity-arena/arena.mjs
+          node experiments/communication-composition/fixture.mjs
+      - name: Replay durable local reservation tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s experiments/launch-audit -p 'test_durable_lane.py' -v
