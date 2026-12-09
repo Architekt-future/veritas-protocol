@@ -7,11 +7,17 @@ export async function pilot({transport,journal}) {
   let used=0, calls=0, preflight=0;
   let status='failure';
   if (!await journal('reserve', {cap:CAP})) throw new Error('one-use reservation refused');
+  const send = async (c, kind, payload) => {
+    // A committed marker is required before transport, even on a retry.
+    if (await journal('dispatch', {case_id:c.id, kind}) !== true)
+      throw new Error('dispatch journal refused');
+    return await transport(kind,payload).catch(()=>null);
+  };
   try {
     for (const c of cases) {
       const payload={model:MODEL,messages:[{role:'user',content:c.prompt}],
         output_config:{format:{type:'json_schema', schema:c.schema}}};
-      const count=await transport('count',payload).catch(()=>null);
+      const count=await send(c,'count',payload);
       if (!Number.isSafeInteger(count?.input_tokens) || count.input_tokens<=0 ||
           count.input_tokens>MAX_INPUT-256) {
         await journal('event',{c,stage:'count',reason:count?'budget':'transport'});
@@ -22,8 +28,8 @@ export async function pilot({transport,journal}) {
     }
     for (const c of cases) {
       const stage=c.kind==='recognize'?'enumerate':c.kind==='purchase'?'choice':'compare';
+      const r=await send(c,'message',{...payloads.get(c.id),max_tokens:MAX_OUTPUT,temperature:0});
       calls++;
-      const r=await transport('message',{...payloads.get(c.id),max_tokens:MAX_OUTPUT,temperature:0}).catch(()=>null);
       const n=r?.usage?.input_tokens,o=r?.usage?.output_tokens;
       if (r?.model!==MODEL || !Number.isSafeInteger(n) || !Number.isSafeInteger(o) ||
           n<=0||n>MAX_INPUT||o<0||o>MAX_OUTPUT) {

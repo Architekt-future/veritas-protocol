@@ -66,3 +66,7 @@ luna-haiku-scarcity-v1 slot at 64512 microusd. Then the owner creates the
 tag at that exact commit once, not at a moving branch. Never authorize a
 wildcard or reuse the equal-permission tag. The runner records only
 normalized plans and outcomes, and refuses duplicate reservations.
+
+### Pre-dispatch journal release candidate
+
+Every count and generation requires a committed, unique marker linked to an exact budget claim. A marker is an intent, not proof that the provider received the request. An unmatched marker must not be replayed automatically. The proposed schema has not been applied to the hosted database; the existing protected launch is unchanged.
