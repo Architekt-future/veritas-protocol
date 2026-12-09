@@ -118,3 +118,42 @@ then drops only that schema. It refuses to run without the explicit marker
 and ignores inherited PostgreSQL connection/credential variables. Tested on
 PostgreSQL 17.12. This demonstrates transaction behavior, not production
 role grants, remote crash recovery, a hosted migration, or a paid launch.
+
+### Arena runner against disposable PostgreSQL (no provider)
+
+The rehearsal imports the unmodified `pilot()` from the exact published arena
+source tree at `0f6e38438b43e7e13563bc3320a1c3d5191fbfd7`. Use a clean
+detached checkout of that revision, and start an empty loopback-only PostgreSQL
+instance with database `veritas_disposable_lab` and the guard table described
+above. Run from this repository:
+
+    node experiments/launch-audit/arena-pg.mjs /path/to/psql PORT LAB_USER /path/to/pinned-checkout
+
+It exercises the real arena runner via its injection points, not the hosted
+entry point. A child Node process has a mock provider and no inherited
+credentials; separate PostgreSQL connections commit a start and then check it
+before recording the mock dispatch. The mock always chooses the first
+schema-allowed answer, not the answer key. Neither the mock responses nor the
+fake token counts are model data.
+
+Observed with PostgreSQL 17.12:
+
+- All 48 count preflights finished before the 48 answer requests. Every mock
+  dispatch saw a committed start record; all 96 mock requests had a recorded
+  result. A fresh process with the same slot made zero additional calls.
+- Forced process exit after 24 model results left 25 starts/dispatches, 24
+  results, and no success summary. The in-flight case was still visible.
+  Replaying the same slot again sent nothing; there was no automatic retry.
+- A database constraint rejecting the first answer-request start resulted in
+  zero answer dispatches. Preflights had already completed.
+
+This verifies a local integration, not the hosted launcher. The pinned arena
+runner's live transport currently sends before appending the case result; the
+offline adapter adds the separate pre-dispatch write. In hosted Supabase, the
+existing case-event key allows one row per run/case/condition/stage, and its
+statuses are scored, invalid, or request_failed, not a separate durable start.
+The arena slot has no matching hosted budget grant as of this check. On GitHub,
+the main workflow binds to the protected exact arena tag and attempt 1; that
+tag does not exist. No deployment configuration, grants, or hosted schema
+were changed. A protected launch path with separate durable starts and a
+budget grant still needs validating before any paid run.
