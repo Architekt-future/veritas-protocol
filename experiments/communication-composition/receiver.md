@@ -1,0 +1,15 @@
+# One-receiver transfer calibration
+
+This offline harness asks whether a receiver uses a supplied compositional signal on a new combination, not whether two agents invent a language. Twelve demonstrations in a 4×4 world omit one balanced fold of four cells; each component occurs in training. Each held-out cell is tested in a fresh request with the same demonstrations and candidate cells under an intact signal, no signal, or the signal of a different held-out cell, with the option order reversed in a paired request. Opaque token spellings are hashed separately by seed and fold.
+
+`node receiver.mjs` runs the deterministic reference decoder against the model-facing text; `node --test fixture.test.mjs receiver.test.mjs` runs the controls. `node receiver.mjs --prompts` emits JSONL for offline inspection only. In future model runs, the harness operator must randomize dispatch order, send exactly one prompt per isolated, tool-free request, never share the prompt file or oracle with the model, and disclose no results during transfer. Do not mount this repository into a receiver environment. The scoring key is harness-side and indexed separately; no metadata-derived run identifiers, correct labels, or feedback appear in the model-facing request. This dry run does not exercise a live isolation boundary.
+
+With no signal, all four requests in a given seed/fold/option orientation are byte-identical while their correct letters cover A–D. This checks for per-example answer leakage from explicit prompt content; it is not proof against every unintended correlation in the intact condition. The substituted arm tests whether the response tracks altered input; success against the original hidden target is not expected in this arm.
+
+## Prespecified pilot criteria
+
+Use one fixed receiver version per pilot and treat the seed as the paired unit, not every request as independent. Report all attempts: intended target, substituted target, other valid option, abstention and malformed output, with denominators. Before a two-agent study, require at least 75% target accuracy on intact prompts in **each** option orientation; a paired intact advantage over absent of at least 40 percentage points pooled and positive in at least 7 of 8 seeds; at least 75% tracking of the substituted target with at most 25% original-target accuracy in that arm; and no more than 5% malformed responses in each arm. These are engineering gates, not statistical significance or evidence of independently invented symbols. If a criterion fails, diagnose format, signal use or position sensitivity before expanding the design.
+
+## Offline result
+
+Across 8 seeds, 4 folds, 4 held-out cells and 2 orientations, the reference recovered 256/256 intact targets, abstained on 256/256 absent prompts and selected the other cell on 256/256 substituted prompts (0 retained original targets). A fixed-letter baseline is exactly 25% on absent prompts by design. No model or external endpoint was called, and no budget was used.
