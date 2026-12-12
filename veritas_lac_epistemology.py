@@ -1,5 +1,5 @@
 """
-Veritas LAC Epistemology — v1.3
+Veritas LAC Epistemology — v1.3.1
 Detects seven classic epistemic manipulation patterns:
   1. Anonymous authorities ("some experts", "independent researchers")
   2. Correlation-as-causation framing
@@ -150,7 +150,10 @@ class VeritasLACEpistemology:
     # Псевдологічний перехід від даних до радикального висновку
     LEAP_PATTERNS_UK = [
         r'\bлогічно\s+(припустити|зробити\s+висновок|вважати)\b',
-        r'\bтаким\s+чином\s*,?\s*(батьки|люди|ми|суспільство|держава)\b',
+        # v1.3.1: прибрано 'ми' — у наукових/авторських текстах "таким чином, ми
+        # отримали/спостерігаємо" є підсумком методу, а не радикальним висновком
+        # (хибне спрацювання на розд. 11 статті "Три годинники держави", 12.12.2026).
+        r'\bтаким\s+чином\s*,?\s*(батьки|люди|суспільство|держава)\b',
         r'\bотже\s*,?\s*(батьки|люди|ми|суспільство)\b.{0,80}(ставлять|загрожують|несуть)',
         r'\bможна\s+зробити\s+висновок\s+що\b.{0,80}(фактично|по\s+суті|насправді)',
         r'\bфактично\s+(ставлять|піддають|загрожують|знищують)\b',
@@ -363,6 +366,21 @@ class VeritasLACEpistemology:
         )
         conflation_hits = speculation_hits + fact_hits + inflation_hits
 
+        # v1.3.1: реальні збіги (не лише лічильники), щоб UI/Свідок бачили, на чому
+        # саме спрацювало, а не шаблонну фразу з evidence.
+        match_groups = {
+            'anonymous_authority':   anon_patterns,
+            'correlation_causation': self.CORR_PATTERNS_UK + self.CORR_PATTERNS_EN,
+            'unfalsifiable':         self.UNFALS_PATTERNS_UK + self.UNFALS_PATTERNS_EN,
+            'conclusion_leap':       self.LEAP_PATTERNS_UK + self.LEAP_PATTERNS_EN,
+            'unverified_citation':   self.UNVERIFIED_CITE_PATTERNS_UK + self.UNVERIFIED_CITE_PATTERNS_EN,
+        }
+        matches = {}
+        for _name, _pats in match_groups.items():
+            _found = self._first_matches(t, _pats)
+            if _found:
+                matches[_name] = _found
+
         pattern_hits = {
             'anonymous_authority':    anon_hits,
             'correlation_causation':  corr_hits,
@@ -376,6 +394,7 @@ class VeritasLACEpistemology:
                 'fact':        fact_hits,
                 'inflation':   inflation_hits,
             },
+            '_matches': matches,
         }
 
         triggered = []
@@ -405,7 +424,9 @@ class VeritasLACEpistemology:
             triggered.append('CONCLUSION_LEAP')
             red_flags.append(f'conclusion_leap:{leap_hits}')
             missing.append('logical chain connecting data to conclusion')
-            evidence.append('Text jumps from observation to radical conclusion using pseudo-logical connectors ("логічно припустити", "таким чином")')
+            _leap_found = matches.get('conclusion_leap') or []
+            _leap_tail = (' Matched: ' + '; '.join(f'«{m}»' for m in _leap_found)) if _leap_found else ''
+            evidence.append('Text may jump from observation to radical conclusion using pseudo-logical connectors.' + _leap_tail)
 
         if unverified_hits >= self.UNVERIFIED_CITE_THRESHOLD:
             triggered.append('UNVERIFIED_CITATION')
@@ -469,6 +490,20 @@ class VeritasLACEpistemology:
             evidence=evidence,
             pattern_hits=pattern_hits
         )
+
+    def _first_matches(self, text: str, patterns: list, limit: int = 3, ctx: int = 50) -> list:
+        """Перші `limit` реальних збігів із коротким контекстом (для діагностики)."""
+        out = []
+        for p in patterns:
+            m = re.search(p, text)
+            if m:
+                a = max(0, m.start() - ctx)
+                b = min(len(text), m.end() + ctx)
+                frag = ' '.join(text[a:b].split())
+                out.append(('…' if a > 0 else '') + frag + ('…' if b < len(text) else ''))
+                if len(out) >= limit:
+                    break
+        return out
 
     def _count_hits(self, text: str, patterns: list) -> int:
         return sum(1 for p in patterns if re.search(p, text))
