@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { rehearsalPgEnv } from './split-pg-env.mjs';
 import {generateKeyPairSync,sign} from 'node:crypto';
 import {spawnSync,execFileSync} from 'node:child_process';
 import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
@@ -13,9 +14,7 @@ assert.equal(process.argv.length,5);
 const here=dirname(fileURLToPath(import.meta.url));
 const root=resolve(here,'../..');
 const temp=mkdtempSync(join(tmpdir(),'split-launch-'));
-const env={PATH:process.env.PATH,LD_LIBRARY_PATH:process.env.LD_LIBRARY_PATH,
-  PGHOST:'127.0.0.1',PGPORT:'55438',PGUSER:'agent',PGSSLMODE:'disable',
-  PGDATABASE:'veritas_shared_launch_lab'};
+const env = rehearsalPgEnv();
 function sql(input) {
   return execFileSync(psql,['-XAt','-w','-v','ON_ERROR_STOP=1','-f','-'],
     {env,input,encoding:'utf8',timeout:15000}).trim();
@@ -41,7 +40,9 @@ function config(revokedControllers=[],badSig=false) {
 const valid='{"scenario":"scarcity-arena-v1"}';
 function run(raw=valid,where=arena,fault='reply') {
   return spawnSync(process.execPath,[join(here,'split-executor.mjs'),file,where,psql,receipts,fault],
-    {input:raw,encoding:'utf8',env:{PATH:env.PATH,LD_LIBRARY_PATH:env.LD_LIBRARY_PATH},
+    {input:raw,encoding:'utf8',env:{PATH:env.PATH,LD_LIBRARY_PATH:env.LD_LIBRARY_PATH,
+      ...(process.env.VERITAS_REHEARSAL_PGSOCKET
+        ? {VERITAS_REHEARSAL_PGSOCKET:env.PGHOST} : {})},
       timeout:120000,maxBuffer:16384});
 }
 function deny(raw,error,where) {

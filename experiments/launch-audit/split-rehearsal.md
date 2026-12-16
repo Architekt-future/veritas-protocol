@@ -40,3 +40,18 @@ change between inspection and import. The single-use slot is only a local
 fixture. The mock receiver does not model provider billing, retries or
 idempotency. No hosted database, deployment, provider requests or secrets are
 needed.
+
+## Disposable private-socket runner
+
+On an approved Linux runner with Node 24, Python 3 and PostgreSQL 17 present:
+
+```sh
+bash experiments/launch-audit/split-stand.sh /path/to/disposable-pinned-arena /path/to/other-checkout /usr/lib/postgresql/17/bin
+```
+
+This wrapper initializes its own temporary database, disables TCP listening,
+creates an owner-only Unix-socket directory and removes its cluster on exit.
+It does not change host permissions, accept a DSN, or use hosted credentials.
+A sandbox that denies creating Unix stream sockets cannot run this wrapper.
+The fixture still runs under one OS identity; it validates PostgreSQL replay
+behavior, not OS-level separation or production admission.

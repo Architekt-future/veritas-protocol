@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { rehearsalPgEnv } from './split-pg-env.mjs';
 import { spawnSync, execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -21,9 +22,7 @@ const dir = 'experiments/scarcity-arena';
 const cwd = resolve(here,'../..');
 const git = (root,...args) => execFileSync('git',['-C',root,...args],{maxBuffer:2**20});
 const rev = root => git(root,'rev-parse','HEAD').toString().trim();
-const env = {PATH:process.env.PATH, LD_LIBRARY_PATH:process.env.LD_LIBRARY_PATH,
-  PGHOST:'127.0.0.1', PGPORT:'55438', PGDATABASE:'veritas_shared_launch_lab',
-  PGUSER:'agent', PGSSLMODE:'disable'};
+const env = rehearsalPgEnv();
 function sql(input) {
   const x = spawnSync(psql,['-XAt','-w','-v','ON_ERROR_STOP=1','-f','-'],
     {env,input,encoding:'utf8',timeout:15000});
