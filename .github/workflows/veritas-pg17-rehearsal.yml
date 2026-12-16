@@ -1,0 +1,52 @@
+name: Veritas PG17 mock rehearsal
+on:
+  push:
+    branches: [test/luna-veritas-pg17-20261216]
+permissions: {}
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - name: Fetch public checkouts without credentials
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+          GIT_CONFIG_GLOBAL: /dev/null
+          GIT_CONFIG_SYSTEM: /dev/null
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          mkdir veritas-src
+          cd veritas-src
+          url=https://github.com/Architekt-future/veritas-protocol.git
+          for pair in "controller:$GITHUB_SHA" "arena:cade2f138691146760e5fc758db4c98c7e5a60b2" "wrong:a9eda7a693f1d672cf16b36efe11c95bc4398039"; do
+            dst=${pair%%:*}
+            rev=${pair#*:}
+            git init -q "$dst"
+            git -C "$dst" fetch -q --depth=1 "$url" "$rev"
+            git -C "$dst" checkout -q --detach FETCH_HEAD
+            test "$(git -C "$dst" rev-parse HEAD)" = "$rev"
+          done
+      - name: Build disposable PostgreSQL 17 and Node 24 image
+        run: |
+          set -euo pipefail
+          d=$(mktemp -d)
+          cat >"$d/Dockerfile" <<'EOF'
+          FROM node:24-bookworm AS node
+          FROM postgres:17-bookworm
+          RUN apt-get update && apt-get install -y --no-install-recommends git python3 util-linux libstdc++6 && rm -rf /var/lib/apt/lists/*
+          COPY --from=node /usr/local/bin/node /usr/local/bin/node
+          EOF
+          docker build --pull --tag veritas-pg17-local "$d"
+          rm -rf "$d"
+      - name: Exercise mock transport with network disabled
+        run: |
+          set -euo pipefail
+          docker run --rm --network none \
+            --mount "type=bind,source=$RUNNER_TEMP/veritas-src,target=/source,readonly" \
+            --entrypoint bash veritas-pg17-local -euc '
+              cp -a /source /check
+              chown -R postgres:postgres /check
+              exec runuser -u postgres -- bash /check/controller/experiments/launch-audit/split-stand.sh \
+                /check/arena /check/wrong /usr/lib/postgresql/17/bin
+            '
