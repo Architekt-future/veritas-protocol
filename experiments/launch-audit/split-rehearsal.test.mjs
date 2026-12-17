@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { rehearsalPgEnv } from './split-pg-env.mjs';
 import {generateKeyPairSync,sign,createHash} from 'node:crypto';
 import {spawnSync,execFileSync} from 'node:child_process';
-import {mkdtempSync,writeFileSync,readFileSync,rmSync,existsSync,renameSync} from 'node:fs';
+import {mkdtempSync,writeFileSync,readFileSync,rmSync,existsSync,renameSync,chmodSync} from 'node:fs';
 import {join,dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
@@ -64,6 +64,8 @@ function crossUidCheck() {
   const before=digests();
   const readyTemp=join(audit,'control','ready.tmp');
   writeFileSync(readyTemp,JSON.stringify(paths),{mode:0o644});
+  // The stand uses umask 077. Publish only this synthetic readiness record to the requester.
+  chmodSync(readyTemp,0o644);
   renameSync(readyTemp,join(audit,'control','ready.json'));
   const report=join(audit,'inbox','report.json');
   waitFor(report);
