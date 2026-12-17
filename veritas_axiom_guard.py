@@ -405,7 +405,7 @@ class AxiomGuard:
             r'\b(опинився|перебуває|живе).{1,60}(вакуумі|безправ.{1,10}|безпорядку|хаосі)',
             r'\bвакуум.{1,60}(не має.{1,30}(визначення|формулювання|назви)|ще не визначен)',
             r'\b(новий|інший).{1,30}(порядок|устрій|правила).{1,60}(ще не сформувався|ще немає|невідомий)',
-            r'\b(нічого не прийшло на зміну|нема чим замінити|заміни немає)',
+            self._VACUUM_REPLACEMENT,
 
             # EN
             r'\b(legal|normative|institutional|international).{1,20}vacuum',
@@ -529,6 +529,22 @@ class AxiomGuard:
         tail = text[end:(min(tail_ends) if tail_ends else len(text))]
         return not cls._AGENCY_CONSEQUENCE.search(tail)
 
+    _VACUUM_REPLACEMENT = r'\b(нічого не прийшло на зміну|нема чим замінити|заміни немає)'
+    _OPEN_CONDITIONAL = re.compile(r'^\s*(?:(?:але|і|та|навіть)\s+)?якщо\b')
+    _KEEP_OVERSIGHT = re.compile(
+        r'^\s*,\s*(?:то\s+)?(?:(?:варто|слід|потрібно|можна|необхідно)\s+)?'
+        r'(?:залишити|зберегти|продовжити|підтримати)\s+(?:\w+\s+){0,4}'
+        r'(?:нагляд|контроль|перевірк\w*)\b')
+
+    @classmethod
+    def _conditional_oversight_fallback(cls, text: str, start: int, end: int) -> bool:
+        """A missing replacement is not asserted when it is a condition for retaining a check."""
+        clause_start = max(text.rfind(sep, 0, start) for sep in ('.', '!', '?', ';', ':', ',', '\n')) + 1
+        return bool(
+            cls._OPEN_CONDITIONAL.search(text[clause_start:start])
+            and cls._KEEP_OVERSIGHT.match(text[end:end + 160])
+        )
+
     def analyze(self, text: str) -> Dict:
         if len(text) < 50:
             return {
@@ -570,6 +586,9 @@ class AxiomGuard:
                 if name == 'UNIVERSAL_NEGATION':
                     m = next((x for x in re.finditer(p, search_text, re.IGNORECASE)
                               if not self._in_hypothetical(search_text, x.start(), x.end())), None)
+                elif name == 'VACUUM_DECLARATION' and p == self._VACUUM_REPLACEMENT:
+                    m = next((x for x in re.finditer(p, search_text, re.IGNORECASE)
+                              if not self._conditional_oversight_fallback(search_text, x.start(), x.end())), None)
                 else:
                     m = re.search(p, search_text, re.IGNORECASE)
                 if m:
