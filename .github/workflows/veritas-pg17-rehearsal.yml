@@ -47,6 +47,24 @@ jobs:
             --entrypoint bash veritas-pg17-local -euc '
               cp -a /source /check
               chown -R postgres:postgres /check
-              exec runuser -u postgres -- bash /check/controller/experiments/launch-audit/split-stand.sh \
-                /check/arena /check/wrong /usr/lib/postgresql/17/bin
+              useradd --system --user-group --no-create-home --shell /usr/sbin/nologin veritas-requester
+              a=/run/veritas-uid-audit
+              install -d -m 755 "$a"
+              install -d -m 700 -o postgres -g postgres "$a/private"
+              install -d -m 755 -o postgres -g postgres "$a/control"
+              install -d -m 755 -o veritas-requester -g veritas-requester "$a/inbox"
+              requester=$(id -u veritas-requester)
+              executor=$(id -u postgres)
+              test "$requester" != "$executor"
+              test "$requester" -ne 0
+              test "$executor" -ne 0
+              runuser -u postgres -- env VERITAS_UID_AUDIT_DIR="$a" VERITAS_REQUESTER_UID="$requester" \
+                bash /check/controller/experiments/launch-audit/split-stand.sh \
+                /check/arena /check/wrong /usr/lib/postgresql/17/bin &
+              stand=$!
+              trap "kill $stand 2>/dev/null || true" EXIT
+              runuser -u veritas-requester -- env -i PATH=/usr/local/bin:/usr/bin:/bin \
+                python3 /check/controller/experiments/launch-audit/split-requester.py "$a" "$executor"
+              wait "$stand"
+              trap - EXIT
             '

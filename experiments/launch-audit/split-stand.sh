@@ -15,7 +15,14 @@ python3 -c 'import socket; socket.socket(socket.AF_UNIX, socket.SOCK_STREAM).clo
   { echo "runner does not permit Unix stream sockets" >&2; exit 69; }
 [[ "$(id -u)" != 0 ]] || { echo "requires an unprivileged user" >&2; exit 69; }
 umask 077
-lab=$(mktemp -d /tmp/veritas-pg.XXXXXXXX)
+audit=${VERITAS_UID_AUDIT_DIR:-}
+if [[ -n "$audit" ]]; then
+  [[ "$audit" == /run/veritas-uid-audit ]]
+  lab="$audit/private/lab"
+  mkdir -m 700 -- "$lab"
+else
+  lab=$(mktemp -d /tmp/veritas-pg.XXXXXXXX)
+fi
 cleanup() {
   "$bin/pg_ctl" -D "$lab/db" -m fast -w stop >/dev/null 2>&1 || true
   rm -rf -- "$lab"
@@ -29,4 +36,5 @@ sql() {
 }
 sql -d postgres -c 'CREATE DATABASE veritas_shared_launch_lab;' >/dev/null
 sql -d veritas_shared_launch_lab -c "CREATE TABLE public.veritas_shared_lab_guard(marker text); INSERT INTO public.veritas_shared_lab_guard VALUES ('disposable-only');" >/dev/null
-env -i PATH="$PATH" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" VERITAS_REHEARSAL_PGSOCKET="$lab/socket"   node "$here/split-rehearsal.test.mjs" "$arena" "$bin/psql" "$wrong"
+env -i PATH="$PATH" LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}" VERITAS_REHEARSAL_PGSOCKET="$lab/socket" \
+  VERITAS_UID_AUDIT_DIR="$audit" VERITAS_REQUESTER_UID="${VERITAS_REQUESTER_UID:-}" node "$here/split-rehearsal.test.mjs" "$arena" "$bin/psql" "$wrong"
