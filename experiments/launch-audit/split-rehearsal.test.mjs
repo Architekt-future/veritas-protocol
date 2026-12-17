@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { rehearsalPgEnv } from './split-pg-env.mjs';
-import {generateKeyPairSync,sign} from 'node:crypto';
+import {generateKeyPairSync,sign,createHash} from 'node:crypto';
 import {spawnSync,execFileSync} from 'node:child_process';
-import {mkdtempSync,writeFileSync,readFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,writeFileSync,readFileSync,rmSync,existsSync,renameSync} from 'node:fs';
 import {join,dirname,resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
@@ -13,7 +13,8 @@ const [arena,psql,wrongArena] = process.argv.slice(2).map(p=>resolve(p));
 assert.equal(process.argv.length,5);
 const here=dirname(fileURLToPath(import.meta.url));
 const root=resolve(here,'../..');
-const temp=mkdtempSync(join(tmpdir(),'split-launch-'));
+const audit=process.env.VERITAS_UID_AUDIT_DIR;
+const temp=mkdtempSync(audit?join(audit,'private','fixture-'):join(tmpdir(),'split-launch-'));
 const env = rehearsalPgEnv();
 function sql(input) {
   return execFileSync(psql,['-XAt','-w','-v','ON_ERROR_STOP=1','-f','-'],
@@ -38,6 +39,41 @@ function config(revokedControllers=[],badSig=false) {
     review:{document,signature:badSig?'A'.repeat(86):signature}}),{mode:0o600});
 }
 const valid='{"scenario":"scarcity-arena-v1"}';
+let nextSubmission=1;
+function submitted() {
+  if(!audit)return valid;
+  const raw=readFileSync(join(audit,'inbox','request-'+nextSubmission++),'utf8');
+  assert.equal(raw,valid,'submitter did not provide the canonical mock request');
+  return raw;
+}
+function waitFor(path) {
+  const end=Date.now()+30000;
+  while(!existsSync(path)&&Date.now()<end)Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,50);
+  assert(existsSync(path),'requester fixture report absent');
+}
+function crossUidCheck() {
+  if(!audit)return;
+  assert.equal(audit,'/run/veritas-uid-audit');
+  assert(Number.isSafeInteger(Number(process.env.VERITAS_REQUESTER_UID)));
+  assert(Number(process.env.VERITAS_REQUESTER_UID)>0);
+  assert.notEqual(process.getuid(),Number(process.env.VERITAS_REQUESTER_UID));
+  const secret=join(temp,'synthetic-marker.txt');
+  writeFileSync(secret,'veritas mock marker only',{mode:0o600});
+  const paths={secret,admission:file,log:receipts,socket:join(env.PGHOST,'.s.PGSQL.55438')};
+  const digests=()=>[secret,file,receipts].map(p=>createHash('sha256').update(readFileSync(p)).digest('hex'));
+  const before=digests();
+  const readyTemp=join(audit,'control','ready.tmp');
+  writeFileSync(readyTemp,JSON.stringify(paths),{mode:0o644});
+  renameSync(readyTemp,join(audit,'control','ready.json'));
+  const report=join(audit,'inbox','report.json');
+  waitFor(report);
+  const result=JSON.parse(readFileSync(report,'utf8'));
+  assert.deepEqual(result,{uid:Number(process.env.VERITAS_REQUESTER_UID),checked:7,submissions:8});
+  assert.deepEqual(digests(),before,'requester modified a protected fixture');
+  assert.equal(readFileSync(secret,'utf8'),'veritas mock marker only');
+  console.log('PASS: requester uid '+result.uid+' vs executor uid '+process.getuid()+
+    '; read/write denied on synthetic marker, admission and receipt journal, socket denied; 8 stdin submissions ready');
+}
 function run(raw=valid,where=arena,fault='reply') {
   return spawnSync(process.execPath,[join(here,'split-executor.mjs'),file,where,psql,receipts,fault],
     {input:raw,encoding:'utf8',env:{PATH:env.PATH,LD_LIBRARY_PATH:env.LD_LIBRARY_PATH,
@@ -51,7 +87,7 @@ function deny(raw,error,where) {
   assert.match(x.stderr,error);
 }
 function ok(fault,state,sends) {
-  const x=run(valid,arena,fault);
+  const x=run(submitted(),arena,fault);
   assert.equal(x.status,0,x.stderr);
   assert.deepEqual(JSON.parse(x.stdout),{state,sends});
 }
@@ -71,6 +107,7 @@ function arrivals(kind) {
 try {
   reset();
   config();
+  crossUidCheck();
   deny('{"scenario":"not-in-catalogue"}',/unknown scenario/);
   deny('{"scenario":"session-continuity-v1"}',/outside approved rehearsal scope/);
   deny('{"scenario":"scarcity-arena-v1","clock":0}',/noncanonical request/);
@@ -112,5 +149,6 @@ try {
   assert.equal(sql("SELECT count(*) FROM rehearsal.events WHERE case_id='receiver-reply-unconfirmed' AND kind='result';"),'1');
   assert.equal(sql('SELECT remaining FROM rehearsal.budget;'),'0');
   assert.equal(sql("SELECT rehearsal.reserve('contention-control','" + pin + "',64512);"),'exceeds_cap');
+  if(audit)assert.equal(nextSubmission,9);
   console.log('PASS: one receiver arrival without reply; four replays sent zero and reserve remained held');
 } finally {rmSync(temp,{recursive:true,force:true});}
