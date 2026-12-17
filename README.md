@@ -2,7 +2,7 @@
 
 ![Version](https://img.shields.io/badge/version-v30.6-blue)
 ![Status](https://img.shields.io/badge/status-експериментальна_розробка-orange)
-![License](https://img.shields.io/badge/license-MIT_Ethical-green)
+[![License: CC BY 4.0](https://img.shields.io/badge/license-CC_BY_4.0-green)](LICENSE.md)
 
 > *"Істина — не інструмент. Вона — свідок."*
 
