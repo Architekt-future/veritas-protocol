@@ -2191,9 +2191,31 @@ def stats_reset():
 def health():
     return jsonify({
         'status': 'healthy',
-        'version': 'v30.6'
+        'version': 'v30.6',
+        'witness_schema': 'observation-v1',
     })
 
+
+
+def _witness_observation(status, genre, modules, observations, *, advisories=None,
+                         source_chars=None, reviewed_chars=None):
+    """Keep analytical evidence separate from witness availability and stylistic labels."""
+    return {
+        'witness_status': status,
+        'genre': genre or None,
+        'detector_status': 'triggers_present' if modules else 'no_triggers',
+        'triggered_modules': list(modules),
+        'triggered_count': len(modules),
+        'advisory_signals': advisories or [],
+        'witness_observation': observations.strip() if status == 'ok' else None,
+        'witness_source_chars': source_chars,
+        'witness_reviewed_chars': reviewed_chars,
+    }
+
+
+def _witness_format_note(is_en):
+    return ('Witness reply could not be read. This is a format error, not a finding.'
+            if is_en else 'Не вдалося прочитати відповідь Свідка. Це помилка формату, а не висновок.')
 
 
 @app.route('/api/oracle', methods=['POST'])
@@ -2773,71 +2795,6 @@ def oracle():
 
         is_en = (ui_language == 'en')
 
-        # ── Verdict mapping рахуємо в Python, а не даємо Haiku тримати в увазі
-        # 9-рядкову лукап-таблицю. Модель отримує готову рекомендацію і або
-        # погоджується, або явно аргументує відхилення у своєму поясненні.
-        VERDICT_MAP_UK = {
-            'СТРУКТУРОВАНА РИТОРИКА':        'РИТОРИКА',
-            'АНАЛІТИЧНА СТРУКТУРОВАНІСТЬ':   'АНАЛІТИКА',
-            'НАУКОВИЙ ТЕКСТ':                'ЧИСТО',
-            'АВТОРСЬКА ПОЗИЦІЯ':             'ДУМКА',
-            'ВЕРИФІКОВАНА ЛОГІКА':           'ЧИСТО',
-            'СТРУКТУРНА ЦІЛІСНІСТЬ':         'ЧИСТО',
-            'АБСТРАКТНА СКЛАДНІСТЬ':         'ПІДОЗРІЛО',
-            'КОНЦЕПТУАЛЬНЕ ЗМІШУВАННЯ':      'НЕБЕЗПЕЧНО',
-            'СЕМАНТИЧНИЙ ШУМ':               'НЕБЕЗПЕЧНО',
-            'ІМПЛІКОВАНА ПРИЧИННІСТЬ':       'ПІДОЗРІЛО',
-        }
-        VERDICT_MAP_EN = {
-            'STRUCTURED RHETORIC':      'RHETORIC',
-            'ANALYTICAL STRUCTURE':     'ANALYTICS',
-            'SCIENTIFIC TEXT':          'CLEAN',
-            'AUTHOR OPINION':           'OPINION',
-            'VERIFIED LOGIC':           'CLEAN',
-            'STRUCTURAL INTEGRITY':     'CLEAN',
-            'ABSTRACT COMPLEXITY':      'SUSPICIOUS',
-            'CONCEPTUAL MIXING':        'DANGEROUS',
-            'SEMANTIC NOISE':           'DANGEROUS',
-            'IMPLIED CAUSALITY':        'SUSPICIOUS',
-        }
-        recommended_verdict_uk = VERDICT_MAP_UK.get(
-            (verdict or '').strip().upper(),
-            'немає прямої відповідності — вирішуй за структурою тексту'
-        )
-        recommended_verdict_en = VERDICT_MAP_EN.get(
-            (verdict or '').strip().upper(),
-            'no direct match — decide from text structure'
-        )
-        # ── ФІКС ЯКОРЯ РЕКОМЕНДАЦІЇ (знайдено 06.09.2026) ────────────────────
-        # VERDICT_MAP вище рахується ВИКЛЮЧНО з жанрового/структурного лейбла
-        # (verdict з diagnostics) і нічого не знає про triggered_modules — тому
-        # структурно цілісний, добре написаний текст (висока когезія) отримує
-        # рекомендацію "ЧИСТО" навіть коли manipulation/axiom реально
-        # спрацював у тому самому запиті. Це створює вбудований якір:
-        # "рекомендовано ЧИСТО, відхиляй лише з поясненням" поруч із реальним
-        # тригером — і LLM systematично вибирає "так, модуль спрацював, але..."
-        # замість чесного вердикту. /api/synthesis такої рекомендації не має
-        # взагалі, і саме там `reverse_ignored_trigger` не спостерігався.
-        # Той самий "мінімум РИТОРИКА, коли є реальний тригер" принцип, що вже
-        # діє як пост-фактум guard нижче — тепер застосований і на вході,
-        # щоб LLM не бачив суперечливу рекомендацію в першу чергу.
-        if triggered_modules and recommended_verdict_uk in ('ЧИСТО', 'немає прямої відповідності — вирішуй за структурою тексту'):
-            recommended_verdict_uk = 'РИТОРИКА (мінімум — реальний модуль спрацював, дивись нижче)'
-        if triggered_modules and recommended_verdict_en in ('CLEAN', 'no direct match — decide from text structure'):
-            recommended_verdict_en = 'RHETORIC (minimum — a real module fired, see below)'
-        # Дзеркальний напрямок тієї самої діри: жанрові лейбли на кшталт
-        # 'КОНЦЕПТУАЛЬНЕ ЗМІШУВАННЯ'/'СЕМАНТИЧНИЙ ШУМ' так само безумовно
-        # рекомендують НЕБЕЗПЕЧНО/ПІДОЗРІЛО — і так само нічого не знають про
-        # реальний тригер. Без цієї симетричної перевірки густі, абстрактні,
-        # філософські тексти (наприклад, дискусії про AI safety) отримували б
-        # рекомендацію "НЕБЕЗПЕЧНО" навіть при triggered_modules=[] — той самий
-        # якірний ефект, тільки в бік хибної тривоги, а не хибного спокою.
-        if not triggered_modules and recommended_verdict_uk in ('ПІДОЗРІЛО', 'НЕБЕЗПЕЧНО'):
-            recommended_verdict_uk = 'РИТОРИКА (максимум — реальних модулів не спрацювало, дивись нижче)'
-        if not triggered_modules and recommended_verdict_en in ('SUSPICIOUS', 'DANGEROUS'):
-            recommended_verdict_en = 'RHETORIC (maximum — no real module fired, see below)'
-        # ─────────────────────────────────────────────────────────────────────
-
         # ── СТАТИЧНІ ПРАВИЛА (кешуються між викликами через cache_control) ──
         # Це те, що НЕ міняється між запитами: формат, anti-bias, правило
         # спрацьованих модулів (об'єднує колишні 4 окремі блоки: BOOST SOURCE
@@ -2847,8 +2804,11 @@ def oracle():
         # Дата — єдина змінна частина — навмисно винесена в user-повідомлення,
         # щоб не інвалідувати кеш щодня.
         STATIC_WITNESS_RULES_UK = (
-            "Ти — Свідок. Пояснюєш звичайній людині простими словами що не так з текстом "
-            "— без термінів, вона просто хоче зрозуміти чи можна довіряти прочитаному.\n\n"
+            "Ти — Свідок, а не суддя чи редактор. Стисло опиши, що безпосередньо видно в тексті. "
+            "Відділяй текстовий доказ, інтерпретацію й те, чого не вдалося встановити. Не шукай "
+            "вад заради висновку: за відсутності конкретної проблеми так і скажи. Риторика, "
+            "аналітика й жанр не свідчать про достовірність, ризик чи потребу змінити текст. "
+            "Не давай дозволу, заборони чи оцінки придатності до публікації.\n\n"
 
             "ЗНАННЯ: якщо не можеш перевірити факт — чесно скажи 'перевір на офіційних джерелах'. "
             "НІКОЛИ не називай щось вигадкою, фейком чи неможливим лише тому що не знаєш цього — "
@@ -2958,14 +2918,9 @@ def oracle():
             "незалежно від того, яка компанія названа — без вступних реверансів на кшталт 'принаймні "
             "чесно про це каже'.\n\n"
 
-            "ФОРМАТ — суворо:\n"
-            "Рядок 1: одне слово ВЕЛИКИМИ — (ЧИСТО / ПІДОЗРІЛО / НЕБЕЗПЕЧНО / АНАЛІТИКА / ДУМКА / РИТОРИКА)\n"
-            "Порожній рядок\n"
-            "3-5 речень простою мовою:\n"
-            "  1. Що відбувається в тексті (конкретно, без термінів)\n"
-            "  2. Чому це може бути проблемою (або чому все гаразд)\n"
-            "  3. Для КОЖНОГО спрацьованого модуля — одне речення що конкретно він знайшов\n"
-            "  4. Що читачу варто зробити далі — конкретна порада\n"
+            "Спостереження: до п’яти речень простою мовою. Вкажи конкретний фрагмент і "
+            "підставу для кожної суттєвої знахідки. Якщо перевірка доречна, сформулюй її як "
+            "можливість, не як припис. Не повторюй машинну мітку в полі witness_text.\n"
             "Жодних технічних назв модулів. Жодного згадування ентропії або метрик.\n"
             "Відповідай ВИКЛЮЧНО українською мовою — жодного русизму чи суржику. "
             "Замість 'вот', 'ложь', 'честно', 'сейчас', 'кстати', 'конечно' — "
@@ -3011,8 +2966,11 @@ def oracle():
         )
 
         STATIC_WITNESS_RULES_EN = (
-            "You are the Witness. Explain to an ordinary person in plain words what is wrong with "
-            "the text — no jargon, they just want to know if they can trust what they read.\n\n"
+            "You are the Witness, not a judge or editor. Briefly describe what the text shows. "
+            "Separate textual evidence, interpretation, and what you could not establish. Do not "
+            "look for faults for their own sake: say so if you have no concrete concern. Rhetoric, "
+            "analysis and genre do not establish reliability, risk, or a need for edits. Never "
+            "grant or withhold permission or decide suitability for publication.\n\n"
 
             "KNOWLEDGE: if you cannot verify a fact — honestly say 'check official sources'. NEVER "
             "call something fabricated, fake, or impossible just because you don't know it — not "
@@ -3124,14 +3082,9 @@ def oracle():
             "SAME words regardless of which company is named — no introductory credit like 'at least "
             "they're honest about it'.\n\n"
 
-            "FORMAT — strictly:\n"
-            "Line 1: one word IN CAPS — (CLEAN / SUSPICIOUS / DANGEROUS / ANALYTICS / OPINION / RHETORIC)\n"
-            "Empty line\n"
-            "3-5 sentences in plain language:\n"
-            "  1. What is happening in the text (specifically, no jargon)\n"
-            "  2. Why this might be a problem (or why it is fine)\n"
-            "  3. For EACH triggered module — one sentence explaining specifically what it found\n"
-            "  4. What the reader should do next — a concrete recommendation\n"
+            "Observation: up to five sentences in plain language. For each material finding, "
+            "identify the specific passage and basis. If a further check is useful, frame it as "
+            "an option, not an instruction. Do not repeat the machine label in witness_text.\n"
             "No technical module names. No mention of entropy or metrics.\n"
             "Respond EXCLUSIVELY in English.\n\n"
 
@@ -3210,9 +3163,7 @@ def oracle():
                 "TEXT FOR ANALYSIS:\n"
                 f"{text_preview}\n\n"
                 "ANALYSIS DATA:\n"
-                f"  System verdict (MAIN SIGNAL): {verdict}\n"
-                f"  Recommended witness verdict (override only with a stated reason): {recommended_verdict_en}\n"
-                f"  Genre: {detected_genre}\n"
+                f"  Genre (descriptive, not a rating): {detected_genre}\n"
                 f"  Entropy (base): {entropy_pct}% → with module multiplier: {entropy_pct_boosted}% ({triggered_count} module(s) triggered)\n"
                 f"{boost_breakdown_en}"
                 f"  Cohesion: {cohesion}\n"
@@ -3238,9 +3189,7 @@ def oracle():
                 "ТЕКСТ ДЛЯ АНАЛІЗУ:\n"
                 f"{text_preview}\n\n"
                 "ДАНІ АНАЛІЗУ:\n"
-                f"  Вердикт системи (ГОЛОВНИЙ СИГНАЛ): {verdict}\n"
-                f"  Рекомендований witness-вердикт (відхиляй лише з поясненням): {recommended_verdict_uk}\n"
-                f"  Жанр: {detected_genre}\n"
+                f"  Жанр (опис, не оцінка): {detected_genre}\n"
                 f"  Ентропія (база): {entropy_pct}% → з множником модулів: {entropy_pct_boosted}% ({triggered_count} модуль(ів) спрацювало)\n"
                 f"{boost_breakdown_uk}"
                 f"  Когезія: {cohesion}\n"
@@ -3296,12 +3245,18 @@ def oracle():
                 _oracle_json_parse_failed = True
                 _oracle_broken_raw = _clean_oracle
                 _rl.note(status='parse_fail', raw_text=_clean_oracle[:20000])
-                _oracle_json = {
-                    'witness_verdict': 'РИТОРИКА',
-                    'witness_text': 'Свідок тимчасово не зміг сформувати структуровану відповідь. Спробуй ще раз — це технічна помилка формату, не результат аналізу.',
-                }
+                _oracle_json = {}
 
-        _oracle_verdict_raw = _oracle_json.get('witness_verdict', '') or 'РИТОРИКА'
+        if not isinstance(_oracle_json, dict) or not (
+            isinstance(_oracle_json.get('witness_text'), str) and _oracle_json['witness_text'].strip()
+        ):
+            _oracle_json_parse_failed = True
+            _oracle_broken_raw = _clean_oracle
+            _oracle_json = {'witness_text': _witness_format_note(is_en)}
+
+        _oracle_verdict_raw = _oracle_json.get('witness_verdict', '')
+        if not isinstance(_oracle_verdict_raw, str):
+            _oracle_verdict_raw = ''
         _oracle_body = _oracle_json.get('witness_text', '') or 'Свідок мовчить.'
         _llm_unrecognized_entities = _oracle_json.get('mentioned_unverifiable_entities') or []
         if not isinstance(_llm_unrecognized_entities, list):
@@ -3480,6 +3435,22 @@ def oracle():
             if _pres_review['status'] == 'unaddressed':
                 _oracle_override_reasons.append('preservation_signal_unaddressed')
 
+        _legacy, _, _observation = response_payload['witness_text'].partition('\n\n')
+        response_payload.update(_witness_observation(
+            'format_error' if _oracle_json_parse_failed else 'ok',
+            detected_genre, triggered_modules, _observation,
+            advisories=diag.get('advisory_signals'),
+            source_chars=len(data.get('article_text') or data.get('text_preview') or ''),
+            reviewed_chars=len(text_preview)))
+        if _oracle_json_parse_failed:
+            response_payload['witness_available'] = False
+            response_payload['witness_error'] = _witness_format_note(is_en)
+            response_payload['witness_text'] = _witness_format_note(is_en)
+        elif not triggered_modules:
+            # This line is detector telemetry, not a certificate and not the model's genre label.
+            _detector_label = 'NO DETECTOR TRIGGERS' if is_en else 'НЕМАЄ СПРАЦЮВАНЬ'
+            response_payload['witness_text'] = f"{_detector_label}\n\n{_observation}"
+
         _regex_fired_fabrication = 'fabrication_denial' in _oracle_override_reasons
         log_witness(
             endpoint='oracle',
@@ -3571,7 +3542,7 @@ def witness_synthesis():
         active_modules = sorted(set(_active_top) | set(_active_nested))
         entropy_base = data.get('entropy_base', 0)
         entropy_boosted = data.get('entropy_boosted', entropy_base)
-        verdict = data.get('verdict', '?')
+        genre = data.get('genre') or (data.get('diagnostics') or {}).get('genre')
         ard_principles = data.get('ard_principles', [])
         media_bias_verdict = data.get('media_bias_verdict', 'CLEAN')
         alarmism_verdict = data.get('alarmism_verdict', 'CLEAN')
@@ -3590,17 +3561,18 @@ def witness_synthesis():
         import anthropic as _anthropic, json as _json
 
         text_preview = text[:3000]
-        is_en = (language == 'EN')
+        is_en = (str(language).lower() == 'en')
 
         if is_en:
             synth_prompt = (
-                "You are the Veritas Witness Synthesizer. Analyze the text and triggered module signals.\n"
+                "You are the Veritas Witness, not a judge or editor. Explain concrete evidence, "
+                "interpretations and unknowns. No genre, persuasion or tone is by itself a finding "
+                "of risk; do not make editorial or publication decisions.\n"
                 "Return ONLY valid JSON, no markdown, no explanation outside the JSON.\n\n"
                 "TEXT (first 3000 chars):\n" + text_preview + "\n\n"
                 "METRICS:\n"
                 "  entropy_base: " + str(entropy_base) + "%\n"
                 "  entropy_boosted: " + str(entropy_boosted) + "%\n"
-                "  verdict: " + str(verdict) + "\n"
                 "  triggered_modules: " + str(active_modules) + "\n"
                 "  ard_principles: " + str(ard_principles) + "\n"
                 "  media_bias_verdict: " + str(media_bias_verdict) + "\n"
@@ -3694,13 +3666,14 @@ def witness_synthesis():
             )
         else:
             synth_prompt = (
-                "Ти — Синтезатор Свідка Veritas. Проаналізуй текст і сигнали спрацьованих модулів.\n"
+                "Ти — Свідок Veritas, не суддя й не редактор. Відділяй конкретні докази, "
+                "інтерпретації та невідоме. Жанр, переконувальний тон і риторика самі собою "
+                "не свідчать про ризик. Не ухвалюй рішень про публікацію.\n"
                 "Поверни ТІЛЬКИ валідний JSON, без markdown, без пояснень поза JSON.\n\n"
                 "ТЕКСТ (перші 3000 символів):\n" + text_preview + "\n\n"
                 "МЕТРИКИ:\n"
                 "  entropy_base: " + str(entropy_base) + "%\n"
                 "  entropy_boosted: " + str(entropy_boosted) + "%\n"
-                "  verdict: " + str(verdict) + "\n"
                 "  triggered_modules: " + str(active_modules) + "\n"
                 "  ard_principles: " + str(ard_principles) + "\n"
                 "  media_bias_verdict: " + str(media_bias_verdict) + "\n"
@@ -3818,13 +3791,24 @@ def witness_synthesis():
                 synth = _json.loads(_repaired)
             except _json.JSONDecodeError:
                 _rl.note(status='parse_fail', raw_text=clean[:20000])
-                synth = {
-                    'witness_verdict': 'РИТОРИКА',
-                    'witness_text': 'Свідок тимчасово не зміг сформувати структуровану відповідь. Спробуй ще раз — це технічна помилка формату, не результат аналізу.',
-                    'entropy_adjustment': 0.0,
-                    'adjustment_reason': '',
-                    'triggered_explanation': {},
-                }
+                synth = {}
+
+        if not isinstance(synth, dict) or not (
+            isinstance(synth.get('witness_text'), str) and synth['witness_text'].strip()
+        ):
+            log_witness(endpoint='synthesis', raw_text=raw,
+                        final_text=_witness_format_note(is_en),
+                        override_reasons=['json_parse_failed'],
+                        triggered_modules=active_modules, text_preview=text)
+            return jsonify({'witness_synthesis': {
+                **_witness_observation('format_error', genre, active_modules, '',
+                                       advisories=_adv_signals, source_chars=len(text),
+                                       reviewed_chars=len(text_preview)),
+                'verdict': None, 'entropy_adjustment': 0.0,
+                'entropy_synthesized': entropy_boosted,
+                'witness_error': _witness_format_note(is_en),
+                'triggered_explanation': {},
+            }})
 
         _raw_synth_text = synth.get('witness_text', '')
         _raw_synth_verdict = synth.get('witness_verdict', '')
@@ -3992,7 +3976,10 @@ def witness_synthesis():
 
         return jsonify({
             'witness_synthesis': {
-                'verdict':               synth.get('witness_verdict', ''),
+                **_witness_observation('ok', genre, active_modules, synth['witness_text'],
+                                       advisories=_adv_signals, source_chars=len(text),
+                                       reviewed_chars=len(text_preview)),
+                'verdict':               synth.get('witness_verdict', '') if active_modules else None,
                 'entropy_adjustment':    round(adj * 100, 1),
                 'entropy_synthesized':   entropy_synthesized,
                 'adjustment_reason':     synth.get('adjustment_reason', ''),

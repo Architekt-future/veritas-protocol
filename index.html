@@ -1832,6 +1832,29 @@ async function analyze() {
 
 
 // ── WITNESS SYNTHESIS ASYNC CALL ─────────────────────────────────────────────
+function witnessObservationText(result, isUk) {
+    if (!result.witness_status) return result.witness_text || '';
+    if (result.witness_status !== 'ok') {
+        return result.witness_error || (isUk ? 'Свідчення недоступне.' : 'Observation unavailable.');
+    }
+    const count = result.triggered_count;
+    const genreNames = {
+        SCIENCE: ['Науковий текст', 'Scientific text'],
+        NEWS: ['Новини', 'News'],
+        UNKNOWN: ['Не визначено', 'Unknown'],
+    };
+    const genre = result.genre ? (isUk ? 'Жанр: ' : 'Genre: ') +
+        (genreNames[result.genre]?.[isUk ? 0 : 1] || result.genre) : '';
+    const detectors = isUk ? 'Спрацювання модулів: ' + count : 'Detector triggers: ' + count;
+    const advisories = (result.advisory_signals || []).length;
+    const notes = advisories ? (isUk ? 'Допоміжні сигнали: ' : 'Advisory signals: ') + advisories : '';
+    const scope = result.witness_reviewed_chars < result.witness_source_chars
+        ? (isUk ? 'Свідок прочитав початок тексту: ' : 'Witness reviewed the opening excerpt: ')
+          + result.witness_reviewed_chars + '/' + result.witness_source_chars : '';
+    return [genre, detectors, notes, scope].filter(Boolean).join('\n') +
+        (result.witness_observation ? '\n\n' + result.witness_observation : '');
+}
+
 async function callWitnessSynthesis(data) {
     try {
         const isUk = currentLang === 'uk';
@@ -1866,7 +1889,7 @@ async function callWitnessSynthesis(data) {
                 active_modules:     activeMods,
                 entropy_base:       entropyBase,
                 entropy_boosted:    entropyBoosted,
-                verdict:            data.verdict || '?',
+                genre:              data.diagnostics?.genre || null,
                 ard_principles:     data.ard_principles || [],
                 media_bias_verdict: data.media_bias_verdict || 'CLEAN',
                 alarmism_verdict:   data.alarmism_verdict || 'CLEAN',
@@ -1903,8 +1926,8 @@ async function callWitnessSynthesis(data) {
         }
 
         if (synthBlock) synthBlock.style.display = 'block';
-        if (synthReason) synthReason.textContent = synth.adjustment_reason || '';
-        rawWitnessUI('synth', synth.witness_raw, synth.witness_verdict);
+        if (synthReason) synthReason.textContent = synth.witness_status ? witnessObservationText(synth, isUk) : (synth.adjustment_reason || '');
+        rawWitnessUI('synth', synth.witness_raw, synth.verdict);
 
         if (synthModules && synth.triggered_explanation) {
             var lines = '';
@@ -2174,9 +2197,9 @@ function renderResults(data) {
         if (synthBlock) synthBlock.style.display = 'block';
 
         if (synthReason) {
-            synthReason.textContent = synth.adjustment_reason || '';
+            synthReason.textContent = synth.witness_status ? witnessObservationText(synth, isUk) : (synth.adjustment_reason || '');
         }
-        rawWitnessUI('synth', synth.witness_raw, synth.witness_verdict);
+        rawWitnessUI('synth', synth.witness_raw, synth.verdict);
 
         if (synthModules && synth.triggered_explanation) {
             var modLines = '';
@@ -2905,7 +2928,7 @@ async function consultOracle() {
             return;
         }
 
-        textEl.textContent = result.witness_text || (currentLang === 'uk' ? 'Свідок мовчить.' : 'The Witness is silent.');
+        textEl.textContent = witnessObservationText(result, currentLang === 'uk') || (currentLang === 'uk' ? 'Свідок мовчить.' : 'The Witness is silent.');
         textEl.style.display = 'block';
         rawWitnessUI('oracle', result.witness_raw, result.witness_text);
         footer.style.display = 'block';
