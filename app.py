@@ -1,5 +1,7 @@
 """
-Veritas Protocol - Flask API v30.6
+Veritas Protocol - Flask API v30.7
+V30.7 (18.12.2026): жанр, спрацювання, спостереження й статус відповіді Свідка розділено.
+  Помилка формату не має вердикту; нуль спрацювань не є дозволом на публікацію.
 V30.6 (22.11.2026): (1) прозорість Свідка: коли детермінований guard переписує відповідь Оракула чи
   Синтезу, відповідь містить `witness_raw` (сирий текст моделі, причини), а в інтерфейсі є кнопка
   «Показати невиправлене слово Свідка»; (2) `advisory_signals` — окремий список сигналів поза
@@ -69,11 +71,11 @@ import sys
 import os
 
 # CRITICAL: Clear module cache to force reload
-print("🔄 Veritas v30.6 - Clearing module cache...")
+print("🔄 Veritas v30.7 - Clearing module cache...")
 modules_to_clear = [k for k in sys.modules.keys() if k.startswith('veritas_')]
 for module in modules_to_clear:
     del sys.modules[module]
-print(f"✅ Cache cleared. Loading fresh Veritas v30.6 modules...")
+print(f"✅ Cache cleared. Loading fresh Veritas v30.7 modules...")
 
 from flask import Flask, request, jsonify, send_file, has_request_context
 from flask_cors import CORS
@@ -179,7 +181,7 @@ from collections import defaultdict
 # ── Константи для логування/калібрування (18.09.2026) ───────────────────────
 # Єдине джерело правди: і для виклику API, і для запису в witness_log,
 # щоб max_tokens у логах не розходився з реальним.
-APP_VERSION = 'v30.6'
+APP_VERSION = 'v30.7'
 WITNESS_MAX_TOKENS = 1200   # /api/oracle та /api/synthesis
 ARD_MAX_TOKENS = 1000       # /api/ard
 
@@ -1342,7 +1344,7 @@ def home():
     except:
         return jsonify({
             'status': 'online',
-            'version': 'v30.6',
+            'version': APP_VERSION,
             'message': 'Veritas Protocol API is running (index.html not found)',
             'features': {
                 'pattern_boost': engine.pattern_boost_engine is not None,
@@ -1395,7 +1397,7 @@ def analyze():
         if request.method == 'GET':
             return jsonify({
                 'status': 'online',
-                'version': 'v30.6',
+                'version': APP_VERSION,
                 'modules': {
                     'pattern_boost':         engine.pattern_boost_engine is not None,
                     'void_detector':         engine.void_detector is not None,
@@ -2191,7 +2193,7 @@ def stats_reset():
 def health():
     return jsonify({
         'status': 'healthy',
-        'version': 'v30.6',
+        'version': APP_VERSION,
         'witness_schema': 'observation-v1',
     })
 
