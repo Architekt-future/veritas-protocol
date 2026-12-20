@@ -191,6 +191,22 @@ class ContextCompletenessChecker:
         r'does\s+not\s+(?:prove|mean|confirm|establish)|doesn.t\s+(?:prove|mean|confirm|establish))\b',
         re.I)
     _direct_negation = re.compile(r'\b(?:не|not)\s+(?:є\s+|було\s+|be\s+)?$', re.I)
+    # Match the scope immediately before a strong word, not a negation
+    # anywhere in the sentence. "Not as definitively established" rejects
+    # the categorical reading; "X always ..., not as ..." still flags X.
+    _negated_description = re.compile(
+        r'\b(?:не\s+як|not\s+as|rather\s+than\s+as)\s+'
+        r'(?:(?:вже|a|an|the|already)\s+)?$', re.I)
+    _rejected_requirement = re.compile(
+        r'\b(?:було\s+б\s+помилкою\s+(?:вимагати|вважати|стверджувати)\s*,\s*(?:що|щоб)|'
+        r'it\s+would\s+be\s+(?:wrong|a\s+mistake)\s+to\s+(?:require|assume|claim)\s+that)'
+        r'\s+[^,;:.!?]*$', re.I)
+    _universal_marker = frozenset({'всі', 'жоден', 'all', 'none'})
+    # A universal object of an ability is not a categorical assertion
+    # about an outcome. Anchor narrowly to modal + one verb at the cue.
+    _ability_before_object = re.compile(
+        r'\b(?:(?:може|можуть|міг|могли)\s+[^\W\d_]+(?:ти|тися)|'
+        r'(?:can|could|may|might)\s+[a-z]+)\s+$', re.I)
     _alternative_intro = re.compile(
         r'\b(?:(?:інше|альтернативне)\s+пояснення|інша\s+(?:версія|можливість)|'
         r'another\s+(?:explanation|possibility)|alternative\s+explanation)\b', re.I)
@@ -234,7 +250,11 @@ class ContextCompletenessChecker:
                 if not any(
                     not (self._hypothetical.search(clause[:m.start()])
                          or self._non_entailment.search(clause[:m.start()])
-                         or self._direct_negation.search(clause[:m.start()]))
+                         or self._direct_negation.search(clause[:m.start()])
+                         or self._negated_description.search(clause[:m.start()])
+                         or (m.group().lower() in self._universal_marker
+                             and (self._rejected_requirement.search(clause[:m.start()])
+                                  or self._ability_before_object.search(clause[:m.start()]))))
                     for m in matches
                 ):
                     continue

@@ -71,6 +71,49 @@ class AlternativePositionTests(unittest.TestCase):
         sentence = "Passenger rail always recovers completely."
         self.assertEqual(self.alternative(sentence)['claim_excerpt'], sentence)
 
+    def test_preprint_status_contrast_is_not_a_categorical_assertion(self):
+        self.assertIsNone(self.alternative(
+            "На момент написання цієї статті ми розглядаємо результат як заявлене доведення, "
+            "що потребує незалежної перевірки, а не як остаточно визнане розв'язання задачі тисячоліття."))
+
+    def test_affirmed_status_is_still_checked(self):
+        claim = "Ми розглядаємо результат як остаточно визнане розв'язання."
+        self.assertEqual(self.alternative(claim)['claim_excerpt'], claim)
+        claim = "We regard the result as a definitively established conclusion."
+        self.assertEqual(self.alternative(claim)['claim_excerpt'], claim)
+
+    def test_negated_english_description(self):
+        self.assertIsNone(self.alternative(
+            "We treat the result as a preprint, not as a definitively established conclusion."))
+
+    def test_rejected_requirement_is_not_endorsed(self):
+        self.assertIsNone(self.alternative(
+            "Було б помилкою вимагати, щоб кожна людина могла самостійно реконструювати всі результати, "
+            "якими послуговується."))
+        self.assertIsNone(self.alternative(
+            "It would be wrong to require that one author reproduce all results."))
+
+    def test_real_requirement_is_still_checked(self):
+        self.assertIsNotNone(self.alternative(
+            "Кожна людина має самостійно реконструювати всі результати, якими послуговується."))
+
+    def test_ability_does_not_assert_outcome(self):
+        self.assertIsNone(self.alternative("Організація може публікувати всі результати відкрито."))
+        self.assertIsNone(self.alternative("The organization could publish all results openly."))
+        self.assertIsNotNone(self.alternative("Організація публікує всі результати відкрито."))
+
+    def test_local_qualifier_does_not_hide_unrelated_assertion(self):
+        claim = "але оператор завжди приховує затримки."
+        for lead in (
+            "Результат подано як попередній, а не як остаточно визнаний, ",
+            "Організація може публікувати всі результати, ",
+            "Було б помилкою вимагати, щоб автор реконструював всі результати, ",
+        ):
+            with self.subTest(lead=lead):
+                self.assertEqual(self.alternative(lead + claim)['claim_excerpt'], claim)
+        self.assertIsNotNone(self.alternative(
+            "Організація може публікувати звіти, і вона завжди приховує затримки."))
+
     def test_excerpt_is_bounded(self):
         text = "Оператор завжди стверджує, що " + "ситуація " * 44 + "контрольована."
         excerpt = self.alternative(text)['claim_excerpt']
