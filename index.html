@@ -1537,7 +1537,8 @@ function translateCompleteness(cc) {
     if (cc.missing_dimensions) {
         out.missing_dimensions = cc.missing_dimensions.map(m => ({
             dimension: COMPLETENESS_DIM_EN[m.dimension]  || m.dimension,
-            hint:      COMPLETENESS_HINT_EN[m.hint]      || m.hint,
+            hint:      m.hint_en || COMPLETENESS_HINT_EN[m.hint] || m.hint,
+            claim_excerpt: m.claim_excerpt,
         }));
     }
     return out;
@@ -2480,7 +2481,7 @@ function renderResults(data) {
         const missingEl = document.getElementById('completenessMissing');
         if (cc.missing_dimensions && cc.missing_dimensions.length) {
             const lines = cc.missing_dimensions.map(m =>
-                `• ${m.dimension}: ${m.hint}`
+                `• ${m.dimension}: ${m.hint}${m.claim_excerpt ? ' «' + m.claim_excerpt + '»' : ''}`
             ).join('\n');
             document.getElementById('completenessMissingList').textContent = lines;
             missingEl.style.display = 'block';

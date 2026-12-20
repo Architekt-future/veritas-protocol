@@ -93,7 +93,6 @@ class ContextCompletenessChecker:
         has_actor = self._any_match(self.actor_patterns, text_lower)
         has_causation = self._any_match(self.causation_patterns, text_lower)
         has_consequence = self._any_match(self.consequence_patterns, text_lower)
-        has_counterposition = self._any_match(self.counterposition_patterns, text_lower)
         has_source = self._any_match(self.source_patterns, text_lower)
         has_strong_claim = self._any_match(self.strong_claim_patterns, text_lower)
 
@@ -117,12 +116,14 @@ class ContextCompletenessChecker:
                 'hint_en': 'Action or pressure described without analysis of costs or consequences.',
             })
 
-        if has_strong_claim and not has_counterposition:
+        claim = self._claim_without_counterposition(text) if has_strong_claim else None
+        if claim:
             missing.append({
                 'dimension': 'АЛЬТЕРНАТИВНА ПОЗИЦІЯ',
                 'dimension_en': 'ALTERNATIVE POSITION',
-                'hint': 'Сильне твердження подане без альтернативної точки зору.',
-                'hint_en': 'Strong assertion presented without any alternative perspective.',
+                'hint': 'Евристика не розпізнала альтернативної позиції для цього фрагмента.',
+                'hint_en': 'The heuristic did not recognize an alternative view for this excerpt.',
+                'claim_excerpt': claim,
             })
 
         if has_actor and not has_source and word_count > 30:
@@ -178,6 +179,73 @@ class ContextCompletenessChecker:
     # ================================================================
     # HELPERS
     # ================================================================
+
+    # Keep this deterministic and advisory. The sentence and its neighbors are
+    # a limited signal, not a semantic or factual judgment.
+    _sentence_break = re.compile(r'(?<=[.!?…])\s+|\n+')
+    _clause_break = re.compile(r';|,\s*(?=(?:але|проте|однак|натомість|but|however)\b)', re.I)
+    _hypothetical = re.compile(
+        r'\b(?:якщо|якби|припустимо|гіпотетично|у\s+разі|if|suppose|hypothetically)\b', re.I)
+    _non_entailment = re.compile(
+        r'\b(?:не\s+(?:довод\w*|означа\w*|підтверджу\w*|свідч\w*)|'
+        r'does\s+not\s+(?:prove|mean|confirm|establish)|doesn.t\s+(?:prove|mean|confirm|establish))\b',
+        re.I)
+    _direct_negation = re.compile(r'\b(?:не|not)\s+(?:є\s+|було\s+|be\s+)?$', re.I)
+    _alternative_intro = re.compile(
+        r'\b(?:(?:інше|альтернативне)\s+пояснення|інша\s+(?:версія|можливість)|'
+        r'another\s+(?:explanation|possibility)|alternative\s+explanation)\b', re.I)
+    _topic_terms = re.compile(r'[^\W\d_]{5,}', re.UNICODE)
+    _generic_terms = frozenset({
+        'завжди', 'ніколи', 'остаточно', 'вважають', 'стверджують', 'вважає',
+        'можливе', 'пояснення', 'версія', 'водночас', 'критики', 'опоненти',
+        'always', 'never', 'definitively', 'critics', 'opponents', 'explanation',
+        'possible', 'alternative',
+    })
+
+    def _topic(self, value: str) -> set:
+        # A conservative lexical link: proximity or a cue alone is not enough.
+        return set(self._topic_terms.findall(value.lower())) - self._generic_terms
+
+    def _related_alternative(self, claim: str, candidate: str) -> bool:
+        if not (self._alternative_intro.search(candidate)
+                or self._any_match(self.counterposition_patterns, candidate)):
+            return False
+        # A bare transitional adverb is not itself a counterposition. For
+        # contrast-only cues require either attributed disagreement or a negation.
+        if (re.match(r'^\s*(?:водночас|попри|незважаючи|з\s+іншого\s+боку)\b', candidate, re.I)
+                and not re.search(r'\b(?:не|немає|вважа\w*|запереч\w*|ствердж\w*)\b', candidate, re.I)):
+            return False
+        overlap = self._topic(claim) & self._topic(candidate)
+        return len(overlap) >= 2 or any(len(term) >= 9 for term in overlap)
+
+    def _claim_without_counterposition(self, text: str):
+        sentences = [s.strip() for s in self._sentence_break.split(text) if s.strip()]
+        for index, sentence in enumerate(sentences):
+            if sentence.endswith('?'):
+                continue
+            # An introductory condition or scenario qualifies its consequent.
+            if re.match(r'^\s*(?:[«“"(\[]\s*)?(?:якщо|якби|припустимо|у\s+разі|if|suppose)\b',
+                        sentence, re.I):
+                continue
+            clauses = [c.strip() for c in self._clause_break.split(sentence) if c.strip()]
+            for pos, clause in enumerate(clauses):
+                matches = (m for p in self.strong_claim_patterns
+                           for m in re.finditer(p, clause, re.I))
+                if not any(
+                    not (self._hypothetical.search(clause[:m.start()])
+                         or self._non_entailment.search(clause[:m.start()])
+                         or self._direct_negation.search(clause[:m.start()]))
+                    for m in matches
+                ):
+                    continue
+                nearby = (sentences[max(0, index - 2):index]
+                          + clauses[:pos] + clauses[pos + 1:]
+                          + sentences[index + 1:index + 3])
+                if any(self._related_alternative(clause, other) for other in nearby):
+                    continue
+                excerpt = ' '.join(clause.split())
+                return excerpt if len(excerpt) <= 240 else excerpt[:237].rstrip() + '…'
+        return None
 
     def _any_match(self, patterns: List[str], text: str) -> bool:
         return any(re.search(p, text, re.IGNORECASE) for p in patterns)
