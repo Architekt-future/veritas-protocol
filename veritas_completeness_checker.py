@@ -215,6 +215,16 @@ class ContextCompletenessChecker:
     _ability_before_object = re.compile(
         r'\b(?:(?:може|можуть|міг|могли)\s+[^\W\d_]+(?:ти|тися)|'
         r'(?:can|could|may|might)\s+[a-z]+)\s+$', re.I)
+    # These are right-context cases: a universal subject can scope a denial
+    # of guaranteed entitlement, or a setup directly answered by a contrast.
+    # Neither exception masks another strong marker in the same clause.
+    _denies_guaranteed_entitlement = re.compile(
+        r'^\s+[^\W\d_]+\s+не\s+має\s+гарантованого\s+права\b', re.I)
+    _equality_setup = re.compile(r'^\s+[^\W\d_]+\s+рівні[.!…]?$', re.I)
+    _equality_rejoinder = re.compile(
+        r'^\s*але\s*,?\s*(?:(?:схоже|можливо|здається)\s*,\s*)?'
+        r'деякі\s+мають\s+(?:більше|менше)\s+шансів\b', re.I)
+
     _alternative_intro = re.compile(
         r'\b(?:(?:інше|альтернативне)\s+пояснення|інша\s+(?:версія|можливість)|'
         r'another\s+(?:explanation|possibility)|alternative\s+explanation)\b', re.I)
@@ -242,6 +252,14 @@ class ContextCompletenessChecker:
         overlap = self._topic(claim) & self._topic(candidate)
         return len(overlap) >= 2 or any(len(term) >= 9 for term in overlap)
 
+    def _qualified_universal_subject(self, match, clause: str, next_sentence: str) -> bool:
+        marker = match.group().lower()
+        after = clause[match.end():]
+        if marker == 'жоден':
+            return bool(self._denies_guaranteed_entitlement.match(after))
+        return (marker == 'всі' and bool(self._equality_setup.fullmatch(after))
+                and bool(self._equality_rejoinder.match(next_sentence)))
+
     def _claim_without_counterposition(self, text: str):
         sentences = [s.strip() for s in self._sentence_break.split(text) if s.strip()]
         for index, sentence in enumerate(sentences):
@@ -252,6 +270,7 @@ class ContextCompletenessChecker:
                         sentence, re.I):
                 continue
             clauses = [c.strip() for c in self._clause_break.split(sentence) if c.strip()]
+            next_sentence = sentences[index + 1] if index + 1 < len(sentences) else ''
             for pos, clause in enumerate(clauses):
                 matches = (m for p in self.strong_claim_patterns
                            for m in re.finditer(p, clause, re.I))
@@ -260,6 +279,7 @@ class ContextCompletenessChecker:
                          or self._non_entailment.search(clause[:m.start()])
                          or self._direct_negation.search(clause[:m.start()])
                          or self._negated_description.search(clause[:m.start()])
+                         or self._qualified_universal_subject(m, clause, next_sentence)
                          or (m.group().lower() in self._universal_marker
                              and (self._rejected_requirement.search(clause[:m.start()])
                                   or self._ability_before_object.search(clause[:m.start()])

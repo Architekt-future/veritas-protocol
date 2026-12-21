@@ -140,6 +140,30 @@ class AlternativePositionTests(unittest.TestCase):
         self.assertIsNotNone(self.alternative(
             "Ми не пропонуємо відкликати всі звіти й завжди звинувачуємо оператора."))
 
+    def test_denial_of_guaranteed_entitlement_is_not_a_denial_of_possibility(self):
+        sentence = "Жоден автор не має гарантованого права перебувати на першій сторінці Google."
+        self.assertIsNone(self.alternative(sentence))
+        for claim in (
+            "Жоден автор не потрапляє на першу сторінку Google.",
+            "Жоден автор не має права потрапити на першу сторінку Google.",
+            "Всі автори мають гарантоване право потрапити на першу сторінку Google.",
+            "Жоден автор не має гарантованого права на відповідь і оператор завжди приховує затримки.",
+        ):
+            with self.subTest(claim=claim):
+                self.assertEqual(self.alternative(claim)['claim_excerpt'], claim)
+
+    def test_immediate_comparative_rejoinder_is_an_alternative(self):
+        setup = "Зрештою, всі автори рівні."
+        rejoinder = "Але, схоже, деякі мають більше шансів бути проіндексованими."
+        self.assertIsNone(self.alternative(setup + "\n\n" + rejoinder))
+        self.assertEqual(self.alternative(setup)['claim_excerpt'], setup)
+        self.assertEqual(self.alternative(setup + " Але дискусія триває.")['claim_excerpt'], setup)
+        self.assertEqual(self.alternative(
+            setup + " Але деякі видавці мають більше шансів отримати нагороду.")['claim_excerpt'], setup)
+        bare_claim = "Оператор завжди приховує затримки."
+        self.assertEqual(self.alternative(
+            setup + " " + rejoinder + " " + bare_claim)['claim_excerpt'], bare_claim)
+
     def test_excerpt_is_bounded(self):
         text = "Оператор завжди стверджує, що " + "ситуація " * 44 + "контрольована."
         excerpt = self.alternative(text)['claim_excerpt']
