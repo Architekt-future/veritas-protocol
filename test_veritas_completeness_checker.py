@@ -25,6 +25,26 @@ class AlternativePositionTests(unittest.TestCase):
         self.assertIsNone(self.alternative(
             "Це не доводить, що всі цивільні послуги повернулися до звичного режиму."))
 
+    def test_rejected_reason_does_not_assert_universal_object(self):
+        for phrase in ("Це не привід відхиляти всі його пропозиції.",
+                       "Це не підстава скасовувати всі рейси."):
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(self.alternative(phrase))
+
+    def test_affirmative_reason_still_flags_universal_object(self):
+        sentence = "Це привід відхиляти всі його пропозиції."
+        self.assertEqual(self.alternative(sentence)['claim_excerpt'], sentence)
+
+    def test_rejected_reason_does_not_hide_separate_claim(self):
+        self.assertEqual(self.alternative(
+            "Це не привід відхиляти всі його пропозиції, "
+            "але оператор завжди приховує затримки.")['claim_excerpt'],
+            "але оператор завжди приховує затримки.")
+
+    def test_rejected_reason_does_not_mask_non_universal_cue(self):
+        sentence = "Це не привід вважати остаточно підтвердженим результат."
+        self.assertEqual(self.alternative(sentence)['claim_excerpt'], sentence)
+
     def test_negated_universal(self):
         self.assertIsNone(self.alternative(
             "Реальність не завжди погоджується бути булевою змінною."))

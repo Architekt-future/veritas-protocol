@@ -205,8 +205,8 @@ class ContextCompletenessChecker:
     # is not an assertion about all of those objects. Require one infinitive
     # between the rejected proposal and the cue, not a clause-wide negation.
     _negated_proposal_before_object = re.compile(
-        r'\b(?:не\s+(?:пропонуємо|пропоную|пропонує|пропонують)\s+'
-        r'[^\W\d_]+(?:ти|тися)|'
+        r'\b(?:(?:не\s+(?:пропонуємо|пропоную|пропонує|пропонують)|'
+        r'це\s+не\s+(?:привід|підстава))\s+[^\W\d_]+(?:ти|тися)|'
         r'(?:do\s+not|don[’\x27]t|does\s+not|doesn[’\x27]t)\s+propose\s+to\s+[a-z]+)\s+$',
         re.I)
     _universal_marker = frozenset({'всі', 'жоден', 'all', 'none'})
