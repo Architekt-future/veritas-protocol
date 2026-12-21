@@ -201,6 +201,14 @@ class ContextCompletenessChecker:
         r'\b(?:було\s+б\s+помилкою\s+(?:вимагати|вважати|стверджувати)\s*,\s*(?:що|щоб)|'
         r'it\s+would\s+be\s+(?:wrong|a\s+mistake)\s+to\s+(?:require|assume|claim)\s+that)'
         r'\s+[^,;:.!?]*$', re.I)
+    # A universal object of a proposal explicitly rejected by the author
+    # is not an assertion about all of those objects. Require one infinitive
+    # between the rejected proposal and the cue, not a clause-wide negation.
+    _negated_proposal_before_object = re.compile(
+        r'\b(?:не\s+(?:пропонуємо|пропоную|пропонує|пропонують)\s+'
+        r'[^\W\d_]+(?:ти|тися)|'
+        r'(?:do\s+not|don[’\x27]t|does\s+not|doesn[’\x27]t)\s+propose\s+to\s+[a-z]+)\s+$',
+        re.I)
     _universal_marker = frozenset({'всі', 'жоден', 'all', 'none'})
     # A universal object of an ability is not a categorical assertion
     # about an outcome. Anchor narrowly to modal + one verb at the cue.
@@ -254,7 +262,8 @@ class ContextCompletenessChecker:
                          or self._negated_description.search(clause[:m.start()])
                          or (m.group().lower() in self._universal_marker
                              and (self._rejected_requirement.search(clause[:m.start()])
-                                  or self._ability_before_object.search(clause[:m.start()]))))
+                                  or self._ability_before_object.search(clause[:m.start()])
+                                  or self._negated_proposal_before_object.search(clause[:m.start()]))))
                     for m in matches
                 ):
                     continue

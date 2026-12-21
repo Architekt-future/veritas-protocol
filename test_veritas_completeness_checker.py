@@ -114,6 +114,32 @@ class AlternativePositionTests(unittest.TestCase):
         self.assertIsNotNone(self.alternative(
             "Організація може публікувати звіти, і вона завжди приховує затримки."))
 
+    def test_universal_object_of_negated_proposal(self):
+        for sentence in (
+            "Ми не пропонуємо переносити всі ці значення на мовні моделі.",
+            "Ми не пропонуємо відкликати всі звіти.",
+            "We do not propose to withdraw all reports.",
+            "The group doesn’t propose to withdraw all reports.",
+        ):
+            with self.subTest(sentence=sentence):
+                self.assertIsNone(self.alternative(sentence))
+
+    def test_affirmed_proposal_and_universal_claim_still_checked(self):
+        for sentence in (
+            "Ми пропонуємо переносити всі ці значення на мовні моделі.",
+            "We propose to withdraw all reports.",
+            "Ми не пропонуємо переносити значення, і всі моделі діють однаково.",
+        ):
+            with self.subTest(sentence=sentence):
+                self.assertEqual(self.alternative(sentence)['claim_excerpt'], sentence)
+
+    def test_negated_proposal_does_not_hide_later_assertion(self):
+        claim = "але оператор завжди приховує затримки."
+        text = "Ми не пропонуємо відкликати всі звіти, " + claim
+        self.assertEqual(self.alternative(text)['claim_excerpt'], claim)
+        self.assertIsNotNone(self.alternative(
+            "Ми не пропонуємо відкликати всі звіти й завжди звинувачуємо оператора."))
+
     def test_excerpt_is_bounded(self):
         text = "Оператор завжди стверджує, що " + "ситуація " * 44 + "контрольована."
         excerpt = self.alternative(text)['claim_excerpt']
