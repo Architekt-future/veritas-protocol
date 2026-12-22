@@ -5,13 +5,14 @@ Philosophy: "The Witness is not a judge. It notices what is absent."
 Does NOT block or condemn. Only raises a flag when a text presents
 a significant claim but is missing expected contextual dimensions.
 
-Signals detected (as soft warnings, not verdicts):
-- ONE_SIDE_ONLY: Only one actor's perspective present
-- MISSING_CAUSATION: What/who but no why
-- MISSING_COST: Action described without costs/consequences
-- MISSING_SOURCE: Claim without traceable origin
-- MISSING_TIMEFRAME: No temporal anchoring for a time-sensitive claim
-- MISSING_COUNTERPOSITION: Strong assertion with zero acknowledgment of alternatives
+Signals (advisory lexical screening, not factual or semantic verdicts):
+- CAUSATION: eligible claim with no recognized causal marker in the text
+- CONSEQUENCES: eligible claim with no recognized consequence marker
+- ALTERNATIVE POSITION: eligible claim with no recognized related local alternative
+- SOURCE: actor marker without a recognized source reference
+
+Presence of a marker does not establish a source's existence, support,
+truth, or completeness. Absence of a marker does not establish a gap.
 """
 
 import re
@@ -56,7 +57,7 @@ class ContextCompletenessChecker:
 
         # ── Source markers ───────────────────────────────────────────
         self.source_patterns = [
-            r'\b(за\s+даними|згідно\s+з|повідомляє|джерело|посилаючись)\b',
+            r'\b(за\s+даними|за\s+повідомленням|згідно\s+з|повідомляє|джерело|посилаючись)\b',
             r'\b(офіційно|офіційне\s+джерело|прес-служба|заява)\b',
             r'\b(according\s+to|sources\s+say|reported\s+by|citing)\b',
             # Named media outlets count as sources
@@ -103,9 +104,13 @@ class ContextCompletenessChecker:
         has_actor = self._any_match(self.actor_patterns, text_lower)
         has_causation = self._any_match(self.causation_patterns, text_lower)
         has_consequence = self._any_match(self.consequence_patterns, text_lower)
-        has_source = (self._any_match(self.source_patterns, text_lower)
-                      or self._any_match(self.document_reference_patterns, text_lower))
-        has_strong_claim = self._any_match(self.strong_claim_patterns, text_lower)
+        has_source = self._has_source_signal(text)
+        # Establish eligible claims once. Bare words inside questions, bounded
+        # scenarios, cited titles or explicitly qualified propositions are
+        # not enough to demand unrelated causal/consequential context.
+        candidates = list(self._claim_candidates(text))
+        has_strong_claim = bool(candidates)
+        first_claim = self._excerpt(candidates[0][2]) if candidates else None
 
         # ── Build missing dimensions ──────────────────────────────────
         missing = []
@@ -115,19 +120,21 @@ class ContextCompletenessChecker:
             missing.append({
                 'dimension': 'ПРИЧИННІСТЬ',
                 'dimension_en': 'CAUSATION',
-                'hint': 'Присутня сильна заява без пояснення причини або мотиву.',
-                'hint_en': 'Strong claim present without explanation of cause or motive.',
+                'hint': 'Евристика не розпізнала маркерів причинності у тексті. Перевірте, чи потрібне пояснення для цього твердження.',
+                'hint_en': 'No causation markers recognized in the text; check whether this claim requires explanation.',
+                'claim_excerpt': first_claim,
             })
 
         if has_strong_claim and not has_consequence:
             missing.append({
                 'dimension': 'НАСЛІДКИ',
                 'dimension_en': 'CONSEQUENCES',
-                'hint': 'Дія або тиск описані без аналізу витрат або наслідків.',
-                'hint_en': 'Action or pressure described without analysis of costs or consequences.',
+                'hint': 'Евристика не розпізнала маркерів витрат або наслідків у тексті. Перевірте, чи вони істотні для цього твердження.',
+                'hint_en': 'No cost or consequence markers recognized in the text; check whether they matter for this claim.',
+                'claim_excerpt': first_claim,
             })
 
-        claim = self._claim_without_counterposition(text) if has_strong_claim else None
+        claim = self._claim_without_counterposition(text, candidates)
         if claim:
             missing.append({
                 'dimension': 'АЛЬТЕРНАТИВНА ПОЗИЦІЯ',
@@ -159,23 +166,23 @@ class ContextCompletenessChecker:
         if completeness_score >= 0.75:
             verdict    = 'НЕПОВНИЙ_КОНТЕКСТ'
             verdict_en = 'INCOMPLETE_CONTEXT'
-            note    = 'Текст містить значущі твердження, але відсутні кілька контекстуальних вимірів. Свідок рекомендує перехресну перевірку.'
-            note_en = 'Text contains significant claims but several contextual dimensions are missing. Cross-referencing recommended.'
+            note    = 'Евристика не розпізнала кількох вимірів контексту. Перевірте релевантність сигналів.'
+            note_en = 'Several contextual dimensions were not recognized. Review the relevance of the signals.'
         elif completeness_score >= 0.50:
             verdict    = 'ЧАСТКОВИЙ_КОНТЕКСТ'
             verdict_en = 'PARTIAL_CONTEXT'
-            note    = 'Деякі виміри контексту відсутні. Для повної картини варто звернутись до додаткових джерел.'
-            note_en = 'Some contextual dimensions are missing. Additional sources recommended for a complete picture.'
+            note    = 'Деякі виміри контексту не розпізнані евристикою. Це не доказ їх відсутності.'
+            note_en = 'Some contextual dimensions were not recognized. This does not prove they are absent.'
         elif completeness_score >= 0.25:
             verdict    = 'МІНІМАЛЬНИЙ_КОНТЕКСТ'
             verdict_en = 'MINIMAL_CONTEXT'
-            note    = 'Текст переважно повний, але окремі виміри відсутні.'
-            note_en = 'Text is mostly complete but some dimensions are absent.'
+            note    = 'Є окремі нерозпізнані виміри контексту; перевірте їхню релевантність.'
+            note_en = 'Some dimensions were not recognized; review their relevance.'
         else:
             verdict    = 'КОНТЕКСТ_ПРИСУТНІЙ'
             verdict_en = 'CONTEXT_PRESENT'
-            note    = 'Основні контекстуальні виміри присутні.'
-            note_en = 'Main contextual dimensions are present.'
+            note    = 'Евристика не виявила прогалин за перевіреними маркерами. Це не гарантує повноти або достовірності.'
+            note_en = 'No gaps detected by the checked markers. This does not establish completeness or factual accuracy.'
 
         return {
             'completeness_score':   completeness_score,
@@ -196,7 +203,7 @@ class ContextCompletenessChecker:
     _sentence_break = re.compile(r'(?<=[.!?…])\s+|\n+')
     _clause_break = re.compile(r';|,\s*(?=(?:але|проте|однак|натомість|but|however)\b)', re.I)
     _hypothetical = re.compile(
-        r'\b(?:якщо|якби|припустимо|гіпотетично|у\s+разі|if|suppose|hypothetically)\b', re.I)
+        r'\b(?:якщо|якби|припустимо|припустімо|гіпотетично|у\s+разі|if|suppose|hypothetically)\b', re.I)
     _non_entailment = re.compile(
         r'\b(?:не\s+(?:довод\w*|означа\w*|підтверджу\w*|свідч\w*)|'
         r'does\s+not\s+(?:prove|mean|confirm|establish)|doesn.t\s+(?:prove|mean|confirm|establish))\b',
@@ -270,7 +277,7 @@ class ContextCompletenessChecker:
         re.I)
     _category_bullet = re.compile(r'^\s*[-–—•*]\s+\S')
     _uncertain_category_intro = re.compile(
-        r'\b(?:не|можливо|припустимо|нібито|not|maybe|perhaps|supposedly|suppose)\b|\?',
+        r'\b(?:не|можливо|припустимо|припустімо|нібито|not|maybe|perhaps|supposedly|suppose)\b|\?',
         re.I)
     _nonidentity_summary = re.compile(
         r'^вони\s+ніколи\s+не\s+були\s+тотожними[.!…]?$|'
@@ -356,6 +363,13 @@ class ContextCompletenessChecker:
         if (re.match(r'^\s*(?:водночас|попри|незважаючи|з\s+іншого\s+боку)\b', candidate, re.I)
                 and not re.search(r'\b(?:не|немає|вважа\w*|запереч\w*|ствердж\w*)\b', candidate, re.I)):
             return False
+        # Attribution or the phrase 'another explanation' is not a
+        # counterposition when it only repeats the same assertion.
+        repeated = ' '.join(claim.casefold().strip(' .!?…«»“”"').split())
+        normalized = ' '.join(candidate.casefold().split())
+        if repeated and repeated in normalized and not re.search(
+                r'\b(?:не|запереч\w*|not|deny|denies|reject|rejects)\b', normalized, re.I):
+            return False
         overlap = self._topic(claim) & self._topic(candidate)
         return len(overlap) >= 2 or any(len(term) >= 9 for term in overlap)
 
@@ -367,46 +381,169 @@ class ContextCompletenessChecker:
         return (marker == 'всі' and bool(self._equality_setup.fullmatch(after))
                 and bool(self._equality_rejoinder.match(next_sentence)))
 
-    def _claim_without_counterposition(self, text: str):
+    # Match the role of the cue, not the mere presence of a word.
+    # These are local syntactic patterns, not semantic verdicts.
+    _intro_condition = re.compile(
+        r'^\s*(?:[«“"(\[]\s*)?(?:(?:але|однак|проте|but|however)\s+)?'
+        r'(?:якщо|якби|припустимо|припустімо|у\s+разі|if|suppose)\b', re.I)
+    _independent_join = re.compile(r',\s+(?=(?:і|й|and)\s+|а\s+(?!(?:як|не)\b))', re.I)
+    _relative_comparison = re.compile(
+        r'^[^,;.!?]+,\s*(?:яка|який|яке|які|who|which|that)\s+'
+        r'(?P<relative>[^,;.!?]+),\s*(?:може|можуть|міг|могли|may|might|could)\s+'
+        r'[^,;.!?]{1,140}?\b(?:менш|більш|less|more)\b[^;.!?]{1,140}?'
+        r'(?:,\s*)?\b(?:ніж|аніж|than)\b[^;.!?]+[.!…]?$', re.I)
+    _unestablished = re.compile(
+        r'^\s+(?:не\s+(?:встановлено|доведено|підтверджено|з’ясовано|з\x27ясовано|'
+        r'перевірено)|not\s+(?:established|proven|confirmed|verified))\b', re.I)
+    _insufficient_indicator = re.compile(
+        r'^\s+(?:із\s+них|з\s+них|of\s+them)\s+(?:окремо|alone|by\s+itself)\s+'
+        r'(?:не\s+(?:встановлює|доводить|підтверджує|означає)|'
+        r'(?:establish(?:es)?|prove(?:s)?|confirm(?:s)?|mean(?:s)?))\b', re.I)
+    _certain_risk = re.compile(
+        r'\b(?:неминуч[а-яіїєґ]*|беззаперечн[а-яіїєґ]*|гарантован[а-яіїєґ]*|'
+        r'inevitable|certain|guaranteed)\b', re.I)
+    _potential_risk = re.compile(
+        r'\b(?:потенційн[а-яіїєґ]+|можлив[а-яіїєґ]+|potential|possible)\s+$', re.I)
+    _conditional_risk_state = re.compile(
+        r'\b(?:коли|when)\s+(?:зникає|з’являється|з\x27являється|'
+        r'припиняється|виникає|disappears|arises)\s+$', re.I)
+    _symmetric_standard = re.compile(
+        r'\bвимога\s+(?:обґрунтованості|перевірки\s+доказів|'
+        r'однакової\s+верифікації)\s+має\s+поширюватися\s+на\s+$', re.I)
+    _symmetric_parties = re.compile(r'^\s+сторони\s+(?:взаємодії|спору|дискусії)\b', re.I)
+    _scenario_intro = re.compile(
+        r'^\s*(?:особливо\s+)?(?:небезпечною|ризикованою|проблемною)\s+є\s+'
+        r'ситуація,\s*коли\s+', re.I)
+    _bounded_inability = re.compile(
+        r'\bне\s+мож(?:е|уть)\s+(?:нескінченно|безмежно)\s+[^\W\d_]+(?:ти|тися)\s+$|'
+        r'\b(?:cannot|can not)\s+(?:indefinitely|endlessly)\s+[a-z]+\s+$', re.I)
+    _preference = re.compile(r'^\s+не\s+(?:хотів|хотіла|хотіли|бажав|бажала|бажали)\b', re.I)
+    _formal_setup = re.compile(r'^формально\s+всі\s+(?:[^\W\d_]+\s+){0,3}зайняті\s+(?:справою|роботою)[.!…]?$', re.I)
+    _functional_rejoinder = re.compile(r'^функціонально\s*[—–:-]\s*\S', re.I)
+    _title_quote = re.compile(r'«[^»\n]{1,180}»|“[^”\n]{1,180}”|\x22[^\x22\n]{1,180}\x22')
+    _title_intro = re.compile(
+        r'\b(?:робот[а-яіїєґ]*|статт[а-яіїєґ]*|публікаці[а-яіїєґ]*|'
+        r'книг[а-яіїєґ]*|work|article|book|paper)\s+(?:під\s+назвою\s+)?$', re.I)
+    _title_join = re.compile(r'^\s*(?:,|та|і|and)\s*$', re.I)
+
+    def _in_title(self, match, clause: str) -> bool:
+        previous_title_end = None
+        for quoted in self._title_quote.finditer(clause):
+            is_title = (bool(self._title_intro.search(clause[:quoted.start()]))
+                        or (previous_title_end is not None
+                            and bool(self._title_join.fullmatch(
+                                clause[previous_title_end:quoted.start()]))))
+            if is_title and quoted.start() < match.start() < quoted.end():
+                return True
+            previous_title_end = quoted.end() if is_title else None
+        return False
+
+    def _local_scope(self, match, clause):
+        prefix = clause[:match.start()]
+        # A qualification must not leak into an independent coordinated
+        # assertion. Preserve the full clause as the displayed excerpt.
+        return self._independent_join.split(prefix)[-1]
+
+    def _qualified_cue(self, match, clause, sentences, index):
+        marker = match.group().lower()
+        prev = sentences[index - 1] if index else ''
+        following = sentences[index + 1] if index + 1 < len(sentences) else ''
+        prefix = self._local_scope(match, clause)
+        after = clause[match.end():]
+        comparative = self._relative_comparison.fullmatch(clause)
+        comparative_relative = (comparative is not None
+                                and comparative.start('relative') <= match.start()
+                                < comparative.end('relative'))
+        return (
+            self._hypothetical.search(prefix)
+            or self._non_entailment.search(prefix)
+            or self._direct_negation.search(prefix)
+            or self._negated_description.search(prefix)
+            or self._in_title(match, clause)
+            or (marker in {'остаточно', 'definitively'} and self._unestablished.match(after))
+            or (marker == 'категорично' and self._preference.match(after))
+            or (marker in {'жоден', 'none'} and self._insufficient_indicator.match(after))
+            or (marker == 'загроза' and ((self._potential_risk.search(prefix)
+                                          and not self._certain_risk.search(after))
+                                         or self._conditional_risk_state.search(prefix)))
+            or (marker == 'всі' and self._symmetric_standard.search(prefix)
+                and self._symmetric_parties.match(after))
+            or (self._scenario_intro.match(prefix) and marker in self._universal_marker)
+            or (marker in self._universal_marker and comparative_relative)
+            or (marker in self._universal_marker and self._bounded_inability.search(prefix))
+            or (marker in self._universal_marker
+                and self._formal_setup.fullmatch(clause)
+                and self._functional_rejoinder.match(following))
+            or self._qualified_universal_subject(match, clause, following)
+            or self._contextual_qualification(match, clause, prev, following)
+            or self._normative_symmetry(match, clause, sentences, index)
+            or (marker in {'ніколи', 'never'}
+                and self._enumerated_distinction(clause, sentences, index))
+            or (marker in self._universal_marker
+                and (self._rejected_requirement.search(prefix)
+                     or self._ability_before_object.search(prefix)
+                     or self._negated_proposal_before_object.search(prefix)))
+        )
+
+    def _claim_candidates(self, text: str):
+        """Yield locally eligible clauses and their own comparison windows.
+
+        No genre-wide exemptions; no classification of truth or intent.
+        The same eligibility rule is used by all strong-claim dimensions.
+        """
         sentences = [s.strip() for s in self._sentence_break.split(text) if s.strip()]
         for index, sentence in enumerate(sentences):
             if sentence.endswith('?'):
                 continue
-            # An introductory condition or scenario qualifies its consequent.
-            if re.match(r'^\s*(?:[«“"(\[]\s*)?(?:якщо|якби|припустимо|у\s+разі|if|suppose)\b',
-                        sentence, re.I):
-                continue
             clauses = [c.strip() for c in self._clause_break.split(sentence) if c.strip()]
-            prev_sentence = sentences[index - 1] if index else ''
-            next_sentence = sentences[index + 1] if index + 1 < len(sentences) else ''
             for pos, clause in enumerate(clauses):
+                # Skip the conditional segment, not a later independent
+                # assertion following a semicolon/contrast.
+                if self._intro_condition.match(clause):
+                    continue
                 matches = (m for p in self.strong_claim_patterns
                            for m in re.finditer(p, clause, re.I))
-                if not any(
-                    not (self._hypothetical.search(clause[:m.start()])
-                         or self._non_entailment.search(clause[:m.start()])
-                         or self._direct_negation.search(clause[:m.start()])
-                         or self._negated_description.search(clause[:m.start()])
-                         or self._qualified_universal_subject(m, clause, next_sentence)
-                         or self._contextual_qualification(m, clause, prev_sentence, next_sentence)
-                         or self._normative_symmetry(m, clause, sentences, index)
-                         or (m.group().lower() in {'ніколи', 'never'}
-                             and self._enumerated_distinction(clause, sentences, index))
-                         or (m.group().lower() in self._universal_marker
-                             and (self._rejected_requirement.search(clause[:m.start()])
-                                  or self._ability_before_object.search(clause[:m.start()])
-                                  or self._negated_proposal_before_object.search(clause[:m.start()]))))
-                    for m in matches
-                ):
+                if not any(not self._qualified_cue(m, clause, sentences, index) for m in matches):
                     continue
                 nearby = (sentences[max(0, index - 2):index]
                           + clauses[:pos] + clauses[pos + 1:]
                           + sentences[index + 1:index + 3])
-                if any(self._related_alternative(clause, other) for other in nearby):
-                    continue
-                excerpt = ' '.join(clause.split())
-                return excerpt if len(excerpt) <= 240 else excerpt[:237].rstrip() + '…'
+                yield index, pos, clause, nearby
+
+    @staticmethod
+    def _excerpt(clause: str) -> str:
+        excerpt = ' '.join(clause.split())
+        return excerpt if len(excerpt) <= 240 else excerpt[:237].rstrip() + '…'
+
+    def _claim_without_counterposition(self, text: str, candidates=None):
+        if candidates is None:
+            candidates = self._claim_candidates(text)
+        for _, _, clause, nearby in candidates:
+            if not any(self._related_alternative(clause, other) for other in nearby):
+                return self._excerpt(clause)
         return None
+
+    _source_absent_before = re.compile(
+        r'\b(?:немає|відсутн[єяі]|без|не\s+(?:наведено|зазначено|вказано|названо|'
+        r'відоме)|without|no|not\s+(?:cited|given|named))\s+$', re.I)
+    _source_absent_after = re.compile(
+        r'^\s*(?::\s*)?(?:не\s+(?:наведено|зазначено|вказано|названо|встановлено|'
+        r'ідентифіковано|відоме)|відсутн[єяі]|невідом[еа]|'
+        r'(?:is\s+)?(?:not\s+(?:cited|provided|named|identified)|unknown|absent))\b', re.I)
+
+    def _has_source_signal(self, text: str) -> bool:
+        if self._any_match(self.document_reference_patterns, text):
+            return True
+        for sentence in self._sentence_break.split(text):
+            for pattern in self.source_patterns:
+                for m in re.finditer(pattern, sentence, re.I):
+                    prefix = sentence[:m.start()]
+                    after = sentence[m.end():]
+                    if (self._source_absent_before.search(prefix)
+                            or self._source_absent_after.match(after)):
+                        continue
+                    return True
+        return False
 
     def _any_match(self, patterns: List[str], text: str) -> bool:
         return any(re.search(p, text, re.IGNORECASE) for p in patterns)

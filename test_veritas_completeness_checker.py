@@ -349,6 +349,142 @@ class AlternativePositionTests(unittest.TestCase):
             ['CAUSATION', 'CONSEQUENCES', 'ALTERNATIVE POSITION'])
 
 
+class ContextScopeAuditTests(unittest.TestCase):
+    def setUp(self):
+        self.checker = ContextCompletenessChecker()
+        self.background = (" За даними оператора, наведено спостереження за роботою "
+                           "цивільних сервісів. Звіт також описує витрати, бо важливо оцінити "
+                           "доступність послуг для мешканців громади.")
+
+    def alt(self, lead):
+        return next((d for d in self.checker.analyze(lead + self.background)['missing_dimensions']
+                     if d['dimension_en'] == 'ALTERNATIVE POSITION'), None)
+
+    def test_comparative_relative_clause(self):
+        for text in (
+            "Саме тому система, яка повторює всі мої висновки, може виявитися менш успішним спадкоємцем моєї методології, ніж система, яка доведе, що я помиляюся.",
+            "A successor, who repeats all previous judgments, may be less reliable than one who challenges them.",
+            "Модель, яка відтворює всі відповіді, може бути більш обмеженою, ніж модель із новими відповідями.",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(self.alt(text))
+
+    def test_comparison_does_not_hide_unqualified_claims(self):
+        for text in (
+            "Система, яка повторює всі мої висновки, є менш успішним спадкоємцем методології, ніж інша.",
+            "Система, яка повторює всі мої висновки, може виявитися менш успішною.",
+            "Система, яка завжди повторює всі мої висновки, може виявитися менш успішною, ніж інша система.",
+            "Модель, яка відтворює всі відповіді, може бути більш обмеженою, ніж модель, яка завжди приховує докази.",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNotNone(self.alt(text))
+
+    def test_unestablished_is_not_established(self):
+        for text in (
+            "Джерело події та її наслідки остаточно не встановлено.",
+            "Причину остаточно не доведено.",
+            "The cause was definitively not established.",
+        ):
+            self.assertIsNone(self.alt(text))
+        self.assertIsNotNone(self.alt("Причину остаточно встановлено."))
+        self.assertIsNotNone(self.alt("Причину остаточно не встановлено, але оператор завжди приховує докази."))
+
+    def test_potential_risk_not_categorical(self):
+        self.assertIsNone(self.alt("Спостерігалася потенційна загроза з боку самого гаранта."))
+        self.assertIsNone(self.alt("Імунна реакція має згасати, коли зникає загроза."))
+        self.assertIsNotNone(self.alt("Загроза з боку оператора неминуча."))
+        self.assertIsNotNone(self.alt("Потенційна загроза неминуча."))
+        self.assertIsNotNone(self.alt("Спостерігалася потенційна загроза, але оператор завжди приховує докази."))
+
+    def test_preference_and_operation_are_distinct(self):
+        self.assertIsNone(self.alt("Засновник категорично не хотів ніким керувати."))
+        self.assertIsNotNone(self.alt("Засновник категорично забороняє учасникам працювати."))
+        self.assertIsNotNone(self.alt("Власник категорично не хотів працювати, але оператор завжди приховує докази."))
+
+    def test_title_not_a_claim_but_quote_without_title_can_be(self):
+        for text in (
+            'Ця постановка продовжує попередні роботи «Патологічний атрактор, для якого не потрібен жоден ідіот» та «Від Січі до поліцентричного врядування».',
+            'У статті «Всі автори рівні» подано порівняння.',
+            'The paper "All agents are perfect" was discussed.',
+        ):
+            self.assertIsNone(self.alt(text))
+        self.assertIsNotNone(self.alt('Автор стверджує: «Всі автори рівні».'))
+        self.assertIsNotNone(self.alt('Робота «Всі автори рівні» показує, що оператор завжди приховує докази.'))
+        self.assertIsNotNone(self.alt('У статті «Загальний огляд» автор заявив: «Всі автори рівні».'))
+
+    def test_bounded_inability_is_not_universal_positive(self):
+        self.assertIsNone(self.alt("Розробник системи не може нескінченно оптимізувати всі її властивості."))
+        self.assertIsNone(self.alt("Developers cannot indefinitely optimize all properties."))
+        self.assertIsNotNone(self.alt("Розробник системи може нескінченно оптимізувати всі її властивості."))
+        self.assertIsNotNone(self.alt("Розробник системи не може нескінченно оптимізувати всі її властивості, але оператор завжди приховує докази."))
+
+    def test_epistemic_insufficiency_is_not_no_outcome(self):
+        self.assertIsNone(self.alt("Але жоден із них окремо не встановлює, що контур зворотного зв'язку функціонує."))
+        self.assertIsNone(self.alt("None of them alone proves that the experiment succeeded."))
+        self.assertIsNotNone(self.alt("Жоден із них не функціонує."))
+        self.assertIsNotNone(self.alt("None of them operates."))
+        self.assertIsNotNone(self.alt("Жоден із них окремо не встановлює результату, але оператор завжди приховує докази."))
+
+    def test_conditional_scenario_and_independent_assertion(self):
+        self.assertIsNone(self.alt("Особливо небезпечною є ситуація, коли суб'єкт контролює всі канали інформації."))
+        self.assertIsNone(self.alt("Припустімо, що ми встановили: жоден із них не є чисельно тотожним первинному Мікі."))
+        self.assertIsNone(self.alt("Особливо якщо реакція сприймається не як джерело інформації, а як загроза."))
+        self.assertIsNotNone(self.alt("Суб'єкт контролює всі канали інформації."))
+        self.assertIsNotNone(self.alt("Якщо рейс скасовано, можливий автобус, але оператор завжди приховує докази."))
+        self.assertIsNotNone(self.alt("Це не доводить, що всі сервіси працюють, і оператор завжди приховує докази."))
+
+    def test_explicit_normative_symmetry_not_blanket_proposal(self):
+        self.assertIsNone(self.alt("Вимога обґрунтованості має поширюватися на всі сторони взаємодії."))
+        self.assertIsNotNone(self.alt("Заборона має поширюватися на всі сторони взаємодії."))
+        self.assertIsNotNone(self.alt("Вимога обґрунтованості має поширюватися на всі сторони взаємодії, але оператор завжди приховує докази."))
+
+    def test_formal_vs_functional_is_a_local_comparison(self):
+        self.assertIsNone(self.alt("Формально всі зайняті справою. Функціонально — пиздець."))
+        self.assertIsNotNone(self.alt("Формально всі зайняті справою."))
+        self.assertIsNotNone(self.alt("Формально всі зайняті справою. Функціонально — пиздець. Оператор завжди приховує докази."))
+        self.assertIsNotNone(self.alt("Формально всі громадяни винні. Функціонально — це інша тема."))
+
+    def test_only_eligible_claims_trigger_other_dimensions(self):
+        neutral = ("У статті «Всі автори рівні» подано методологічний опис. "
+                   "Окремі кольори, рядки й числа мають різні значення. "
+                   "Читачеві пропонують розглянути умовну ілюстрацію без конкретних тверджень.")
+        flags = self.checker.analyze(neutral)['missing_dimensions']
+        self.assertFalse(any(d['dimension_en'] in ('CAUSATION','CONSEQUENCES','ALTERNATIVE POSITION') for d in flags))
+        strong = "Оператор завжди приховує докази. " + neutral
+        flags = self.checker.analyze(strong)['missing_dimensions']
+        self.assertEqual([d['dimension_en'] for d in flags], ['CAUSATION','CONSEQUENCES','ALTERNATIVE POSITION'])
+        self.assertTrue(all(d['claim_excerpt'] == "Оператор завжди приховує докази." for d in flags))
+
+    def test_repeated_claim_does_not_supply_counterposition(self):
+        self.assertIsNotNone(self.alt("Залізничне сполучення завжди відновлюється повністю. Інше пояснення: залізничне сполучення завжди відновлюється повністю."))
+        self.assertIsNone(self.alt("Залізничне сполучення завжди відновлюється повністю. Інше пояснення: залізничне сполучення відновилося лише частково."))
+
+    def test_source_attribution_not_just_actor_name(self):
+        text = ("Україна подала матеріали для аудиту адміністративного процесу. "
+                "За повідомленням керівника установи, відомості передано для перевірки. "
+                "У матеріалі представлено загальну характеристику збірки документів і подальших процедур, які будуть предметом окремого дослідження та порівняння пізніше за іншими критеріями.")
+        self.assertNotIn('SOURCE',[x['dimension_en'] for x in self.checker.analyze(text)['missing_dimensions']])
+        text = text.replace("За повідомленням керівника установи, відомості передано для перевірки.", "Відомості передано для розгляду.")
+        self.assertIn('SOURCE',[x['dimension_en'] for x in self.checker.analyze(text)['missing_dimensions']])
+
+    def test_explicit_missing_source_not_counted_as_source(self):
+        background = ("Україна подала матеріали для аудиту адміністративного процесу. "
+                      "У матеріалі представлено загальну характеристику збірки документів і подальших "
+                      "процедур щодо окремого дослідження та порівняння пізніше за іншими критеріями, які читач може перевірити після оприлюднення матеріалів.")
+        for marker in ("Джерело не наведено.", "Джерело невідоме.", "Без джерела.", "Source unknown."):
+            with self.subTest(marker=marker):
+                self.assertIn('SOURCE',[x['dimension_en'] for x in
+                    self.checker.analyze(background + " " + marker)['missing_dimensions']])
+        text = background + " Джерело не наведено. За даними оператора, запис існує."
+        self.assertNotIn('SOURCE',[x['dimension_en'] for x in self.checker.analyze(text)['missing_dimensions']])
+
+    def test_green_output_does_not_claim_completeness(self):
+        out = self.checker.analyze(self.background)
+        self.assertIn("не гарантує",out['completeness_note'])
+        self.assertTrue(out['is_advisory_only'])
+
+
+
 if __name__ == '__main__':
     unittest.main()
 
