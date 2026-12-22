@@ -65,6 +65,16 @@ class ContextCompletenessChecker:
             r'\b(рейтер|бі-бі-сі|укрінформ|радіо\s+свобода|deutsche\s+welle)\b',
         ]
 
+        # Traceable document references survive rich-text-to-plain-text
+        # conversion even when hyperlink targets and attribution words do not.
+        # These identify a lookup route; they do not prove a record exists or
+        # that it supports any particular claim.
+        self.document_reference_patterns = [
+            r'\b(?:зареєстровано\s+)?законопро[еє]кт\s*(?:№|номер)\s*\d{4,6}\b',
+            r'\b(?:ідентифікатор\s+закупівлі|закупівл[яі])\s*[:—–№-]?\s*'
+            r'UA-20\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])-\d{6}-[a-z]\b',
+        ]
+
         # ── Claim strength markers ───────────────────────────────────
         # These indicate a STRONG assertion that demands context
         self.strong_claim_patterns = [
@@ -93,7 +103,8 @@ class ContextCompletenessChecker:
         has_actor = self._any_match(self.actor_patterns, text_lower)
         has_causation = self._any_match(self.causation_patterns, text_lower)
         has_consequence = self._any_match(self.consequence_patterns, text_lower)
-        has_source = self._any_match(self.source_patterns, text_lower)
+        has_source = (self._any_match(self.source_patterns, text_lower)
+                      or self._any_match(self.document_reference_patterns, text_lower))
         has_strong_claim = self._any_match(self.strong_claim_patterns, text_lower)
 
         # ── Build missing dimensions ──────────────────────────────────
@@ -130,8 +141,8 @@ class ContextCompletenessChecker:
             missing.append({
                 'dimension': 'ДЖЕРЕЛО',
                 'dimension_en': 'SOURCE',
-                'hint': 'Згадано актора або подію без посилання на верифіковане джерело.',
-                'hint_en': 'Actor or event mentioned without reference to a verifiable source.',
+                'hint': 'Евристика не розпізнала ознаки посилання на джерело. Це не встановлює його відсутності.',
+                'hint_en': 'The heuristic did not recognize a source reference; this does not establish its absence.',
             })
 
         # ── Calculate completeness score ──────────────────────────────
@@ -287,6 +298,28 @@ class ContextCompletenessChecker:
                 and bool(self._distinct_category_intro.search(sentences[cursor]))
                 and not self._uncertain_category_intro.search(sentences[cursor]))
 
+    # A generic epistemic standard followed by explicit endorsement and a
+    # proposal to apply the SAME standard to another party is a normative
+    # comparison, not a categorical allegation of coercion. Require all
+    # three adjacent sentences and an impersonal epistemic infinitive.
+    _epistemic_requirement = re.compile(
+        r'^від\s+(?:громадянина|громадян|платника\s+податків)\s+вимагають\s+'
+        r'(?:відрізняти|розрізняти|перевіряти|обґрунтовувати)\s+[^,;:.!?]+[.!…]?$',
+        re.I)
+    _endorses_requirement = re.compile(
+        r'^(?:цілком\s+)?справедлива\s+вимога[.!…]?$', re.I)
+    _extends_requirement = re.compile(
+        r'^(?:можливо,\s*)?варто\s+поширити\s+її\s+(?:і|також)\s+на\s+'
+        r'(?:державне\s+управління|державу|посадовців|чиновників)[.!…]?$', re.I)
+
+    def _normative_symmetry(self, match, clause: str, sentences: List[str], index: int) -> bool:
+        return (match.group().lower() == 'вимагають'
+                and index + 2 < len(sentences)
+                and clause == sentences[index]
+                and bool(self._epistemic_requirement.fullmatch(clause))
+                and bool(self._endorses_requirement.fullmatch(sentences[index + 1]))
+                and bool(self._extends_requirement.fullmatch(sentences[index + 2])))
+
     def _contextual_qualification(self, match, clause: str,
                                   prev_sentence: str, next_sentence: str) -> bool:
         marker = match.group().lower()
@@ -356,6 +389,7 @@ class ContextCompletenessChecker:
                          or self._negated_description.search(clause[:m.start()])
                          or self._qualified_universal_subject(m, clause, next_sentence)
                          or self._contextual_qualification(m, clause, prev_sentence, next_sentence)
+                         or self._normative_symmetry(m, clause, sentences, index)
                          or (m.group().lower() in {'ніколи', 'never'}
                              and self._enumerated_distinction(clause, sentences, index))
                          or (m.group().lower() in self._universal_marker
@@ -385,3 +419,4 @@ class ContextCompletenessChecker:
             'missing_dimensions': [],
             'is_advisory_only': True,
         }
+

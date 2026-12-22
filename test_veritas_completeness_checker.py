@@ -282,6 +282,62 @@ class AlternativePositionTests(unittest.TestCase):
         self.assertEqual(self.alternative(
             prefix + "Вони ніколи не були тотожними. " + claim)['claim_excerpt'], claim)
 
+    def test_epistemic_standard_is_extended_symmetrically(self):
+        claim = "Від громадянина вимагають відрізняти реальність від містичних обіцянок."
+        context = " Цілком справедлива вимога. Можливо, варто поширити її і на державне управління."
+        self.assertIsNone(self.alternative(claim + context))
+        self.assertIsNone(self.alternative(
+            "Від громадян вимагають перевіряти факти. Справедлива вимога. "
+            "Варто поширити її також на посадовців."))
+        other = "Оператор завжди приховує затримки."
+        self.assertEqual(self.alternative(claim + context + " " + other)['claim_excerpt'], other)
+
+    def test_requirement_without_normative_symmetry_is_checked(self):
+        claim = "Від громадянина вимагають відрізняти реальність від містичних обіцянок."
+        for suffix in ("", " Цілком справедлива вимога.",
+                       " Можливо, варто поширити її і на державне управління.",
+                       " Цілком справедлива вимога. Інша тема. Варто поширити її і на державу."):
+            with self.subTest(suffix=suffix):
+                self.assertEqual(self.alternative(claim + suffix)['claim_excerpt'], claim)
+        other = "Від громадянина вимагають сплатити гроші."
+        context = " Цілком справедлива вимога. Варто поширити її і на державу."
+        self.assertEqual(self.alternative(other + context)['claim_excerpt'], other)
+        # 'вимагають' remains the existing strong cue, without broad masking.
+        self.assertIsNotNone(self.alternative(
+            "Посадовці вимагають перевіряти факти. Справедлива вимога. "
+            "Варто поширити її також на посадовців."))
+
+    def test_traceable_document_identifiers_count_as_source_markers(self):
+        background = (" Міністерство аналізує запропоноване регулювання та витрати "
+                      "у різних адміністративних процедурах, щоб уточнити можливі наслідки "
+                      "для громадян у кількох ситуаціях, які були предметом обговорення "
+                      "під час парламентського засідання і потребують подальшого "
+                      "порівняння та незалежного дослідження.")
+        for citation in (
+            "Законопроєкт №15251 зареєстровано у травні.",
+            "Законопроект номер 12345 винесено на розгляд.",
+            "Ідентифікатор закупівлі — UA-2026-12-15-019534-a.",
+        ):
+            with self.subTest(citation=citation):
+                self.assertNotIn('SOURCE', [x['dimension_en'] for x in
+                    self.checker.analyze(citation + background)['missing_dimensions']])
+
+    def test_untraceable_numbers_do_not_count_as_source(self):
+        background = (" Міністерство розглядає питання регулювання, витрати і ризики "
+                      "для громадян у різних адміністративних процедурах, а також "
+                      "оцінює наслідки реалізації під час тривалого обговорення, "
+                      "яке потребує подальшого порівняння та незалежного дослідження. "
+                      "Представлено кілька загальних міркувань без деталей зовнішньої перевірки.")
+        for citation in (
+            "№15251.",
+            "Законопроєкт обговорено.",
+            "Ідентифікатор закупівлі — UA-2026-99-15-019534-a.",
+            "UA-2026-12-15-019534-a.",
+        ):
+            with self.subTest(citation=citation):
+                self.assertIn('SOURCE', [x['dimension_en'] for x in
+                    self.checker.analyze(citation + background)['missing_dimensions']])
+
     def test_other_dimensions_and_advisory_status_are_unchanged(self):
         out = self.checker.analyze(
             "Міністерство завжди контролює цивільний транспорт у регіоні. "
@@ -295,3 +351,4 @@ class AlternativePositionTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
