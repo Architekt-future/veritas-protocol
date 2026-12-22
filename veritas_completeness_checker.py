@@ -225,6 +225,42 @@ class ContextCompletenessChecker:
         r'^\s*але\s*,?\s*(?:(?:схоже|можливо|здається)\s*,\s*)?'
         r'деякі\s+мають\s+(?:більше|менше)\s+шансів\b', re.I)
 
+    # Explicit rejection of an explanatory premise, followed by its replacement.
+    # Require the local «не тому, що ... ніколи/завжди» construction, not a
+    # negation anywhere in the sentence. Do not mask later independent cues.
+    _rejected_explanation_before_cue = re.compile(
+        r'^\s*(?:не\s+тому,?\s+що|not\s+because)\s+'
+        r'(?:(?!(?:і|й|та|або|але|проте|and|or|but)\b)[^\W\d_]+\s+){1,4}$',
+        re.I)
+    _replacement_explanation = re.compile(
+        r'^\s*(?:а\s+тому,?\s+що|but\s+because)\b', re.I)
+
+    # A narrowly scoped acknowledgement of personal-security risk grounded
+    # by the immediately preceding account of an actual attack and qualified
+    # by the next sentence limiting its explanatory force. Mere claims of
+    # danger or a preceding unsupported threat assertion remain eligible.
+    _actual_attack = re.compile(
+        r'^\s*(?:напад|атака)\b(?:\s+(?:у|в)\s+\d{4}\s+році)?\s+(?:справді|дійсно)\s+'
+        r'(?:відбувся|відбулася|стався|сталася)[.!…]?$', re.I)
+    _acknowledged_security_risk = re.compile(
+        r'^\s*загроза\s+(?:особистій\s+)?безпеці\s+не\s+вигадана[.!…]?$',
+        re.I)
+    _limits_attack_explanation = re.compile(
+        r'^\s*(?:водночас|однак|але|проте)\s+(?:вона|він|це)\s+не\s+'
+        r'(?:пояснює|доводить|підтверджує)\b', re.I)
+
+    def _contextual_qualification(self, match, clause: str,
+                                  prev_sentence: str, next_sentence: str) -> bool:
+        marker = match.group().lower()
+        if (marker in {'ніколи', 'завжди', 'never', 'always'}
+                and self._rejected_explanation_before_cue.fullmatch(clause[:match.start()])
+                and self._replacement_explanation.match(next_sentence)):
+            return True
+        return (marker == 'загроза'
+                and bool(self._acknowledged_security_risk.fullmatch(clause))
+                and bool(self._actual_attack.fullmatch(prev_sentence))
+                and bool(self._limits_attack_explanation.match(next_sentence)))
+
     _alternative_intro = re.compile(
         r'\b(?:(?:інше|альтернативне)\s+пояснення|інша\s+(?:версія|можливість)|'
         r'another\s+(?:explanation|possibility)|alternative\s+explanation)\b', re.I)
@@ -270,6 +306,7 @@ class ContextCompletenessChecker:
                         sentence, re.I):
                 continue
             clauses = [c.strip() for c in self._clause_break.split(sentence) if c.strip()]
+            prev_sentence = sentences[index - 1] if index else ''
             next_sentence = sentences[index + 1] if index + 1 < len(sentences) else ''
             for pos, clause in enumerate(clauses):
                 matches = (m for p in self.strong_claim_patterns
@@ -280,6 +317,7 @@ class ContextCompletenessChecker:
                          or self._direct_negation.search(clause[:m.start()])
                          or self._negated_description.search(clause[:m.start()])
                          or self._qualified_universal_subject(m, clause, next_sentence)
+                         or self._contextual_qualification(m, clause, prev_sentence, next_sentence)
                          or (m.group().lower() in self._universal_marker
                              and (self._rejected_requirement.search(clause[:m.start()])
                                   or self._ability_before_object.search(clause[:m.start()])

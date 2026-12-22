@@ -41,9 +41,11 @@ SLOTS = {
         r'\bsolely\s+(we|us|our)\b',
     ],
     'worse_alternative': [
-        r'(менш\w*|гірш\w*)\s*(безпечн\w*|відповідальн\w*|обережн\w*|регульован\w*)',
+        # A comparative starts at a word boundary. Otherwise «зменшує обережності»
+        # is incorrectly read as «меншує обережності», a worse alternative.
+        r'\b(менш\w*|гірш\w*)\s+(безпечн\w*|відповідальн\w*|обережн\w*|регульован\w*)\b',
         r'(неконтрольован\w*|хаотичн\w*|безконтрольн\w*)\s*(поширенн\w*|проліферац\w*|розповсюдженн\w*)',
-        r'(less\s+(safe|responsible|careful|regulated)|worse|more dangerous)',
+        r'\b(less\s+(safe|responsible|careful|regulated)|worse|more dangerous)\b',
         r'(uncontrolled|chaotic)\s+(proliferation|spread)',
     ],
     'necessity_framing': [

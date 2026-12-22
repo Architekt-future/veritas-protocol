@@ -184,6 +184,59 @@ class AlternativePositionTests(unittest.TestCase):
         self.assertEqual(self.alternative(
             setup + " " + rejoinder + " " + bare_claim)['claim_excerpt'], bare_claim)
 
+    def test_acknowledgement_of_attack_is_locally_contextualized(self):
+        article = (
+            "Напад у 2026 році справді відбувся. Загроза особистій безпеці не вигадана. "
+            "Водночас вона не пояснює початок діяльності, яка передувала їй на роки.")
+        self.assertIsNone(self.alternative(article))
+        self.assertIsNone(self.alternative(
+            "Атака дійсно відбулася. Загроза безпеці не вигадана. "
+            "Однак це не доводить іншої причини."))
+        # A nearby attack acknowledgment must not mask a later strong claim.
+        claim = "Оператор завжди приховує затримки."
+        self.assertEqual(self.alternative(article + " " + claim)['claim_excerpt'], claim)
+
+    def test_security_claim_without_grounding_or_qualification_is_checked(self):
+        claim = "Загроза особистій безпеці не вигадана."
+        for context in (
+            claim,
+            "Напад у 2026 році справді відбувся. " + claim,
+            claim + " Водночас вона не пояснює початок діяльності.",
+            "Збори справді відбулися. " + claim + " Однак це не пояснює інших подій.",
+            "Напад ще не встановлено. " + claim + " Водночас вона не пояснює мотиву.",
+            "Напад нібито справді відбувся. " + claim + " Однак це не пояснює мотиву.",
+        ):
+            with self.subTest(context=context):
+                self.assertEqual(self.alternative(context)['claim_excerpt'], claim)
+        other = "Загроза особистій безпеці неминуча."
+        self.assertEqual(self.alternative(
+            "Напад справді відбувся. " + other +
+            " Водночас вона не пояснює попередніх рішень.")['claim_excerpt'], other)
+
+    def test_rejected_explanation_is_not_endorsed(self):
+        self.assertIsNone(self.alternative(
+            "Не тому, що гроші ніколи не брешуть. "
+            "А тому, що витрачати їх на неправдивий сигнал дорожче."))
+        self.assertIsNone(self.alternative(
+            "Not because money always tells the truth. "
+            "But because costly signals are observable."))
+
+    def test_naked_or_independent_categorical_claim_remains_checked(self):
+        for claim in (
+            "Гроші ніколи не брешуть.",
+            "Не тому, що гроші ніколи не брешуть.",
+            "Оператор завжди приховує затримки.",
+        ):
+            self.assertEqual(self.alternative(claim)['claim_excerpt'], claim)
+        claim = "Оператор завжди приховує затримки."
+        self.assertEqual(self.alternative(
+            "Не тому, що гроші ніколи не брешуть. "
+            "А тому, що дорогі сигнали доступні для спостереження. " +
+            claim)['claim_excerpt'], claim)
+        self.assertIsNotNone(self.alternative(
+            "Не тому, що гроші ніколи не брешуть, і оператор завжди приховує затримки. "
+            "А тому, що дорогі сигнали доступні для спостереження."))
+
     def test_excerpt_is_bounded(self):
         text = "Оператор завжди стверджує, що " + "ситуація " * 44 + "контрольована."
         excerpt = self.alternative(text)['claim_excerpt']
