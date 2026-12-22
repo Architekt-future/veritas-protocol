@@ -243,6 +243,45 @@ class AlternativePositionTests(unittest.TestCase):
         self.assertLessEqual(len(excerpt), 240)
         self.assertTrue(excerpt.endswith('…'))
 
+    def test_explicit_functional_distinction_has_local_context(self):
+        lead = ("Традиційний інженерний процес передбачає щонайменше три різні функції:\n"
+                "- формулювання функціональних вимог;\n"
+                "- генерацію технічного рішення;\n"
+                "- встановлення відповідності рішення реальним умовам експлуатації.\n\n"
+                "Вони ніколи не були тотожними.")
+        self.assertIsNone(self.alternative(lead))
+        self.assertIsNone(self.alternative(
+            "The process contains distinct functions:\n"
+            "• specification;\n• design;\n• validation.\n"
+            "They have never been identical."))
+
+    def test_nonidentity_without_distinct_enumeration_is_checked(self):
+        claim = "Вони ніколи не були тотожними."
+        for prefix in (
+            "",
+            "Маємо різні організації:\n- перша;\n- друга.\n",
+            "Це не різні функції:\n- перша;\n- друга.\n",
+            "Можливо, це різні функції:\n- перша;\n- друга.\n",
+            "Різні функції:\n- одна.\n",
+            "Різні функції:\n- перша;\n- перша.\n",
+            "Різні функції:\n- перша;\n- друга.\nНадійшло інше повідомлення. ",
+        ):
+            with self.subTest(prefix=prefix):
+                self.assertEqual(self.alternative(prefix + claim)['claim_excerpt'], claim)
+
+    def test_functional_list_does_not_exempt_other_universal_claims(self):
+        prefix = "Розрізняємо різні ролі:\n- розробник;\n- перевіряльник.\n"
+        for claim in (
+            "Вони ніколи не виконували своїх зобов’язань.",
+            "Вони ніколи не були тотожними і завжди обманювали.",
+            "Вони ніколи не були тотожними, бо оператор приховує дані.",
+        ):
+            with self.subTest(claim=claim):
+                self.assertEqual(self.alternative(prefix + claim)['claim_excerpt'], claim)
+        claim = "Оператор завжди приховує затримки."
+        self.assertEqual(self.alternative(
+            prefix + "Вони ніколи не були тотожними. " + claim)['claim_excerpt'], claim)
+
     def test_other_dimensions_and_advisory_status_are_unchanged(self):
         out = self.checker.analyze(
             "Міністерство завжди контролює цивільний транспорт у регіоні. "

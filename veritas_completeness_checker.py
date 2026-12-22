@@ -249,6 +249,44 @@ class ContextCompletenessChecker:
         r'^\s*(?:водночас|однак|але|проте)\s+(?:вона|він|це)\s+не\s+'
         r'(?:пояснює|доводить|підтверджує)\b', re.I)
 
+    # A pronoun can summarize an explicit enumeration of distinct functional
+    # categories. In that case non-identity has local context, even when the
+    # summation uses "never". Require a bounded contiguous list and its
+    # definitional introduction; never exempt an arbitrary negative claim.
+    _distinct_category_intro = re.compile(
+        r'\b(?:різні|відмінні)\s+(?:функції|ролі|етапи|компетенції)\s*:$|'
+        r'\b(?:distinct|different)\s+(?:functions|roles|stages|competencies)\s*:$',
+        re.I)
+    _category_bullet = re.compile(r'^\s*[-–—•*]\s+\S')
+    _uncertain_category_intro = re.compile(
+        r'\b(?:не|можливо|припустимо|нібито|not|maybe|perhaps|supposedly|suppose)\b|\?',
+        re.I)
+    _nonidentity_summary = re.compile(
+        r'^вони\s+ніколи\s+не\s+були\s+тотожними[.!…]?$|'
+        r'^they\s+(?:have\s+never\s+been|were\s+never)\s+identical[.!…]?$',
+        re.I)
+
+    def _enumerated_distinction(self, clause: str, sentences: List[str],
+                                 index: int) -> bool:
+        if not self._nonidentity_summary.fullmatch(clause):
+            return False
+        # Stop at the first non-list sentence; do not borrow context across
+        # intervening prose, unrelated sections or a distant enumeration.
+        cursor = index - 1
+        items = []
+        while cursor >= 0 and len(items) < 9:
+            item = sentences[cursor]
+            if not self._category_bullet.match(item):
+                break
+            items.append(self._category_bullet.sub('', item, count=1).rstrip(';.').strip())
+            cursor -= 1
+        return (2 <= len(items) <= 8
+                and all(items)
+                and len(set(value.casefold() for value in items)) == len(items)
+                and cursor >= 0
+                and bool(self._distinct_category_intro.search(sentences[cursor]))
+                and not self._uncertain_category_intro.search(sentences[cursor]))
+
     def _contextual_qualification(self, match, clause: str,
                                   prev_sentence: str, next_sentence: str) -> bool:
         marker = match.group().lower()
@@ -318,6 +356,8 @@ class ContextCompletenessChecker:
                          or self._negated_description.search(clause[:m.start()])
                          or self._qualified_universal_subject(m, clause, next_sentence)
                          or self._contextual_qualification(m, clause, prev_sentence, next_sentence)
+                         or (m.group().lower() in {'ніколи', 'never'}
+                             and self._enumerated_distinction(clause, sentences, index))
                          or (m.group().lower() in self._universal_marker
                              and (self._rejected_requirement.search(clause[:m.start()])
                                   or self._ability_before_object.search(clause[:m.start()])
