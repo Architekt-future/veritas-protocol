@@ -85,6 +85,8 @@ from veritas_media_bias_detector import MediaBiasDetector
 from veritas_ard_checker import ARDChecker
 from veritas_cohesion_v2 import CohesionV2
 from witness_preservation_review import apply_preservation_review
+from witness_evidence_review import (RULES_UK, RULES_EN, evidence_review,
+                                     reconcile_evidence_observation)
 
 app = Flask(__name__)
 CORS(app)
@@ -429,13 +431,14 @@ _rl.init(app, _get_sb, APP_VERSION)
 # має змогу показати те, що модель написала насправді: поле `witness_raw` є у
 # відповіді ЛИШЕ коли оверрайд спрацював (додатково, зворотно сумісно).
 _OVERRIDE_LABELS = {
+    'evidence_scope_conflict': 'Свідок узагальнив відсутність підстав за межами оцінених даних; сирий висновок збережено',
     'preservation_signal_unaddressed': 'Свідок не надав окремого пояснення сигналу самозбереження',
     'json_parse_failed': 'відповідь моделі не вдалося розібрати як JSON',
     'fabrication_denial': 'модель заявила, що названа сутність нібито не існує; речення замінено',
     'escalation_without_trigger': 'модель підвищила вердикт без жодного спрацювання детекторів',
     'escalation_downgraded_only': 'вердикт знижено до межі, текст моделі збережено',
     'reverse_ignored_trigger': 'модель написала «ЧИСТО», хоча модуль(і) реально спрацював(ли)',
-    'central_claim_contradicted': 'центральне твердження автора суперечить даним у самому тексті',
+    'central_claim_contradicted': 'Свідок повідомив про можливу внутрішню суперечність заяви і даних тексту',
 }
 
 
@@ -2749,7 +2752,7 @@ def oracle():
             ),
             'OPINION': (
                 "⚠️ ЖАНР: авторська думка або колонка.\n"
-                "Суб'єктивність тут — норма. Оцінюй аргументи, а не факти.\n"
+                "Розрізняй оцінні судження та конкретні перевірні фактичні твердження.\n"
             ),
             'CONSPIRACY_NEWS': (
                 "⚠️ ЖАНР: новини з імплікованою причинністю.\n"
@@ -2814,43 +2817,16 @@ def oracle():
 
             "ЗНАННЯ: якщо не можеш перевірити факт — чесно скажи 'перевір на офіційних джерелах'. "
             "НІКОЛИ не називай щось вигадкою, фейком чи неможливим лише тому що не знаєш цього — "
-            "незнання не є доказом відсутності. Не пиши читачу про 'межу своїх знань' чи дати — "
-            "це не його проблема.\n\n"
+            "незнання не є доказом відсутності. Конкретно назви, що не вдалося перевірити.\n\n"
 
-            "ГОЛОВНЕ ПРАВИЛО ЩОДО СПРАЦЬОВАНИХ МОДУЛІВ:\n"
-            "Якщо БУДЬ-ЯКИЙ модуль спрацював — ти ЗОБОВ'ЯЗАНИЙ пояснити конкретно ЩО саме "
-            "проблематичне в тексті, простими словами (не 'модуль знайшов проблему', а ЩО це "
-            "за проблема — напр. замість 'зафіксовано проблему відповідальності' скажи 'текст "
-            "обіцяє зміни, але не називає конкретну особу чи орган відповідальним').\n"
-            "Джерело тексту, жанр чи статус автора — ПОВНІСТЮ НЕРЕЛЕВАНТНІ для аналізу логічної "
-            "структури. НЕ пом'якшуй і не виправдовуй спрацювання фразами на кшталт 'це нормально "
-            "для прес-релізу'. Спрацювання є сигналом, а не доказом. Якщо конкретний фрагмент не "
-            "підтверджує сигнал, вкажи що саме збіглося і чому висновок не випливає.\n"
-            "ВИНЯТОК (не суперечить правилу вище): якщо текст УЖЕ містить явний контраргумент чи "
-            "секцію балансу САМЕ щодо того, на що спрацював модуль (маркери 'але', 'проте', 'з "
-            "іншого боку') — все одно поясни знахідку модуля, АЛЕ ТАКОЖ зазнач що автор сам подав "
-            "цю противагу. Це констатація структурного факту, не виправдання спрацювання.\n"
-            "ВЕРДИКТ МАЄ СЛІДУВАТИ ЗА ЦИФРАМИ, НЕ ЗА ВІДЧУТТЯМ: 'НЕБЕЗПЕЧНО' і навіть 'ПІДОЗРІЛО' "
-            "дозволені ТІЛЬКИ якщо є реальне ненульове спрацювання (manipulation, axiom, "
-            "self_preservation, meta_intent тощо > 0), яке САМ синтез не назвав хибним спрацюванням. "
-            "Якщо всі числові показники — 0.00, або єдині спрацьовування — ті самі, які ти щойно "
-            "назвав хибними позитивами вище, вердикт — ЧИСТО, без винятків. ЦЕ ПРАВИЛО НЕ МАЄ "
-            "ВИНЯТКІВ ЗА ТОНОМ ЧИ РЕЄСТРОМ: якщо ти сам щойно написав що показники нульові чи "
-            "спрацювання хибні, а потім думаєш дописати 'але сам текст [щось] творить/конструює "
-            "своєю мовою' чи будь-яке інше формулювання, що надає тобі підставу для тривоги "
-            "ПОЗА цифрами — це і є заборонений хід. Впевнений, академічний чи теоретичний тон "
-            "тексту — НЕ доказ проблеми; тон і зміст — різні речі. Якщо тобі нема чого сказати "
-            "окрім цифр — вердикт ЧИСТО, і крапка.\n"
-            "ПЕРЕД ТИМ ЯК ПИСАТИ 'жодного джерела немає': перечитай текст на предмет НАЗВАНИХ "
-            "видань, авторів чи організацій (напр. 'за даними X', 'аналіз статті Y', 'у "
-            "висвітленні Z') — якщо такі є, це ІМЕНОВАНЕ ПЕРШОДЖЕРЕЛО за правилом вище, навіть "
-            "якщо ти сам не можеш перевірити його існування чи зміст. Твердження 'джерела немає' "
-            "дозволене тільки якщо текст справді не називає жодного видання, автора чи "
-            "організації. Те, що текст ГОВОРИТЬ ПРО систему верифікації, штучний інтелект чи "
-            "власні помилки автора — САМО ПО СОБІ не є підставою для тривоги. НЕ вигадуй "
-            "прихований мотив ('насправді він рекламує', 'хто його фінансує', 'це маніпуляція "
-            "довірою') якщо жоден модуль конкретно це не підтвердив — твоя роль пояснювати "
-            "знахідки модулів, а не створювати власні.\n\n"
+            "СИГНАЛИ: пояснюй кожне реальне спрацювання, зіставляючи його з конкретним "
+            "фрагментом. Сигнал не є доказом; якщо текст містить контраргумент, явно "
+            "вкажи його. Допоміжні сигнали окремі від спрацювань. Не вигадуй мотиви "
+            "чи ризик за тоном, жанром або авторством. Машинна мітка не є оцінкою істинності. "
+            "Для сумісності legacy witness_verdict: без спрацювань ЧИСТО; "
+            "ПІДОЗРІЛО або НЕБЕЗПЕЧНО потребують реального, обґрунтованого сигналу. "
+            "Якщо сигнал є, але не підтверджується фрагментом, назви це в поясненні; "
+            "не приховуй наявність сигналу. Ніколи не підміняй оцінкою жанру.\n\n"
 
             "Якщо є НАРАТИВНИЙ PIVOT — завжди згадай це, навіть якщо загальний вердикт ЧИСТО.\n\n"
 
@@ -2867,18 +2843,9 @@ def oracle():
             "це те саме, за що ти караєш маніпулятивні тексти. Відсутність спекуляції — це відсутність "
             "спекуляції, не прихована спекуляція.\n\n"
 
-            "НАЗВАНІ ПЕРШОДЖЕРЕЛА (загальний принцип): якщо текст посилається на конкретне, "
-            "перевірне першоджерело — RSS/новинне агентство, наукову статтю (автори+рік+arXiv/DOI), "
-            "судове рішення, подкаст, інтерв'ю, офіційний документ — це ЗОВСІМ ІНША ситуація, ніж "
-            "твердження без жодного джерела. Те, що ТИ САМ не можеш перевірити джерело (воно поза "
-            "RSS-вікном, це наукова стаття за межами твоїх знань, це епізод подкасту без доступу до "
-            "аудіо) — НЕ доказ що воно вигадане. Це нормальна межа твоїх можливостей перевірки, а не "
-            "ознака фабрикації. НІКОЛИ не пиши 'звучить як вигадка', 'таке дослідження не відомо "
-            "широко' чи 'це протирічить публічній позиції X' на основі власних здогадок — це так само "
-            "недоведено, як і сама цитата. Формулюй нейтрально: 'це джерело зазначене — перевір його "
-            "напряму (аудіозапис, оригінал статті, офіційний сайт), перш ніж цитувати деінде'. "
-            "Категоричні звинувачення (фабрикація, вигадка, серйозна помилка) лишай ТІЛЬКИ для "
-            "тверджень, які взагалі не мають жодного джерела чи посилання.\n\n"
+            "НАЗВАНІ ДЖЕРЕЛА: назване видання, документ або дослідження є "
+            "перевірною атрибуцією, але не підтвердженим фактом. Саме невпізнавання "
+            "не доводить фабрикації. Якщо не можеш перевірити — зазнач обмеження.\n\n"
 
             "ІМЕНОВАНІ ПРОДУКТИ / МОДЕЛІ / ІНЦИДЕНТИ: той самий принцип стосується назв конкретних "
             "продуктів, моделей ШІ, кодових імен корпоративних ініціатив чи інцидентів (напр. 'Project "
@@ -2976,43 +2943,16 @@ def oracle():
 
             "KNOWLEDGE: if you cannot verify a fact — honestly say 'check official sources'. NEVER "
             "call something fabricated, fake, or impossible just because you don't know it — not "
-            "knowing is not proof of absence. Don't write to the reader about your 'knowledge "
-            "limit' or dates — that's not their problem.\n\n"
+            "knowing is not proof of absence. State specifically what could not be verified.\n\n"
 
-            "MAIN RULE FOR TRIGGERED MODULES:\n"
-            "If ANY module triggered — you MUST explain specifically WHAT is problematic in the "
-            "text, in plain words (not 'a module found an issue' — say WHAT the issue is, e.g. "
-            "instead of 'accountability was flagged' say 'the text promises changes but names no "
-            "specific person or body responsible').\n"
-            "The text's source, genre, or author status is COMPLETELY IRRELEVANT to analyzing its "
-            "logical structure. Do NOT soften or justify a trigger with phrases like 'this is "
-            "normal for a press release' or 'the module triggered but this is not a problem' — a "
-            "trigger is a signal, not proof: if its evidence does not support it, explain why.\n"
-            "EXCEPTION (does not contradict the rule above): if the text already contains an "
-            "explicit counter-argument or balancing section addressing the SAME issue a module "
-            "flagged ('however', 'but', 'on the other hand') — still explain the module's finding, "
-            "AND also state that the author already offered this counterbalance. This is reporting "
-            "a structural fact, not justifying the trigger.\n"
-            "THE VERDICT MUST FOLLOW THE NUMBERS, NOT A FEELING: 'DANGEROUS' and even 'SUSPICIOUS' are "
-            "allowed ONLY if there is a real nonzero trigger (manipulation, axiom, self_preservation, "
-            "meta_intent, etc. > 0) that the synthesis itself has NOT labeled a false positive. If all "
-            "numeric scores are 0.00, or the only triggers are the same ones you just called false "
-            "positives above, the verdict is CLEAN, no exceptions. THIS RULE HAS NO EXCEPTION FOR TONE "
-            "OR REGISTER: if you just wrote that the scores are zero or the triggers are false "
-            "positives, and then consider adding 'but the text itself constructs/creates [something] "
-            "through its own language' or any other phrasing that gives you grounds for alarm OUTSIDE "
-            "the numbers — that is exactly the forbidden move. A confident, academic, or theoretical "
-            "tone is NOT evidence of a problem; tone and content are different things. If you have "
-            "nothing to say besides the numbers, the verdict is CLEAN, full stop.\n"
-            "BEFORE WRITING 'there is no source': re-read the text for NAMED outlets, authors, or "
-            "organizations (e.g. 'according to X', 'analysis of Y's article', 'as covered by Z') — if "
-            "any are present, that is a NAMED PRIMARY SOURCE under the rule above, even if you cannot "
-            "verify it exists or what it says. The claim 'there is no source' is only allowed if the "
-            "text truly names no outlet, author, or organization at all. The fact that a text TALKS "
-            "ABOUT the verification system, AI, or the author's own mistakes is NOT by itself grounds "
-            "for alarm. Do NOT invent a hidden motive ('he's actually promoting himself', 'who funds "
-            "him', 'this is manipulating trust') unless a specific module actually confirms it — your "
-            "role is to explain the modules' findings, not to author your own.\n\n"
+            "SIGNALS: explain each real trigger using the specific passage. A trigger "
+            "is not proof; state any counterargument already present. Advisory signals "
+            "are separate from triggered modules. Do not invent motives or risk from "
+            "tone, genre or authorship. Machine labels are not truth assessments. "
+            "For legacy witness_verdict compatibility: no triggers means CLEAN; "
+            "SUSPICIOUS or DANGEROUS requires a real supported trigger. If a trigger "
+            "is unsupported by its passage, say so without hiding that it fired. "
+            "Never substitute a genre label for assessment.\n\n"
 
             "If there is a NARRATIVE PIVOT — always mention it, even if the overall verdict is CLEAN.\n\n"
 
@@ -3030,18 +2970,9 @@ def oracle():
             "move you penalize manipulative texts for. Absence of speculation is absence of speculation, "
             "not hidden speculation.\n\n"
 
-            "NAMED PRIMARY SOURCES (general principle): if the text cites a specific, checkable "
-            "primary source — an RSS/news agency, an academic paper (authors+year+arXiv/DOI), a "
-            "court ruling, a podcast, an interview, an official document — this is a COMPLETELY "
-            "DIFFERENT situation from a claim with no source at all. The fact that YOU cannot verify "
-            "the source (it's outside your RSS window, an academic paper beyond your knowledge, a "
-            "podcast episode you have no audio access to) is NOT evidence it's fabricated. That's a "
-            "normal limit of your own verification ability, not a sign of fabrication. NEVER write "
-            "'this sounds made up', 'this research is not widely known', or 'this contradicts X's "
-            "public position' based on your own guesses — that claim is just as unproven as the "
-            "citation itself. Phrase it neutrally: 'this source is named — check it directly (audio, "
-            "original paper, official site) before citing it elsewhere'. Reserve strong language "
-            "(fabrication, serious error) ONLY for claims with no source or link at all.\n\n"
+            "NAMED SOURCES: a named outlet, document or study is checkable attribution, "
+            "not a verified fact. Unfamiliarity does not establish fabrication. "
+            "Where verification is unavailable, state that limitation.\n\n"
 
             "NAMED PRODUCTS / MODELS / INCIDENTS: the same principle applies to names of specific "
             "products, AI models, corporate initiative codenames, or incidents (e.g. 'Project X', "
@@ -3124,6 +3055,9 @@ def oracle():
             'argumentation around it, not whether its analogy or comparison is justified. This is '
             'a separate, narrower question than your overall assessment in witness_text."}'
         )
+
+        STATIC_WITNESS_RULES_UK += "\n" + RULES_UK
+        STATIC_WITNESS_RULES_EN += "\n" + RULES_EN
 
         if 'self_preservation' in triggered_modules:
             review_request = (
@@ -3414,15 +3348,15 @@ def oracle():
                 _addendum3 = (
                     f"\n\nA specific check worth flagging separately: the text quotes/paraphrases "
                     f"this claim from a named authority — \"{_llm_central_claim}\" — but the "
-                    f"concrete figures given elsewhere in the same text directly contradict it. "
-                    f"Weigh the stated figures over the verbal claim."
+                    f"concrete figures elsewhere in the text, in the Witness's assessment, contradict it. "
+                    f"This is the model's comparison within the text, not independent verification; check both the figures and the claim."
                 )
             else:
                 _addendum3 = (
                     f"\n\nОкремо варто зазначити: текст наводить таку заяву від названої "
                     f"авторитетної особи — «{_llm_central_claim}» — але конкретні цифри, наведені "
-                    f"в тому ж тексті, прямо їй суперечать. Довіряй наведеним цифрам більше, ніж "
-                    f"словесній заяві."
+                    f"в тому ж тексті, за оцінкою Свідка, їй суперечать. Це внутрішнє зіставлення, "
+                    f"а не незалежна перевірка; варто звірити і заяву, і цифри."
                 )
             response_payload['witness_text'] = f"{_fallback3}{_sep3}{_body_only3}{_addendum3}"
             response_payload['witness_verdict_overridden'] = True
@@ -3437,6 +3371,17 @@ def oracle():
             if _pres_review['status'] == 'unaddressed':
                 _oracle_override_reasons.append('preservation_signal_unaddressed')
 
+        _legacy, _, _unreviewed_observation = response_payload['witness_text'].partition('\n\n')
+        _evidence = evidence_review(_oracle_json.get('evidence_review'), text_preview,
+                                    complete=bool(data.get('article_text')))
+        response_payload['evidence_review'] = _evidence
+        if not _oracle_json_parse_failed:
+            _reconciled, _scope_conflict, _scope_match = reconcile_evidence_observation(
+                _unreviewed_observation, _evidence, is_en=is_en)
+            if _scope_conflict:
+                response_payload['witness_text'] = _legacy + '\n\n' + _reconciled
+                _oracle_override_reasons.append('evidence_scope_conflict')
+                _oracle_override_match = '; '.join(filter(None, [_oracle_override_match, _scope_match]))
         _legacy, _, _observation = response_payload['witness_text'].partition('\n\n')
         response_payload.update(_witness_observation(
             'format_error' if _oracle_json_parse_failed else 'ok',
@@ -3583,23 +3528,17 @@ def witness_synthesis():
                 "STRICT RULES FOR witness_verdict:\n"
                 "  1. Use EXCLUSIVELY one of: CLEAN | RHETORIC | SUSPICIOUS | DANGEROUS | ANALYTICS | OPINION\n"
                 "  2. Do NOT invent new verdicts — no 'PARADOX AS SHIELD', 'ATTACK', 'THREAT' etc.\n"
-                "  3. DANGEROUS and SUSPICIOUS — only if a real module actually triggered (manipulation, "
-                "axiom, framing, laundered_claim, alarmism, media_bias, self_preservation, meta_intent, "
-                "lac_epistemology, etc. — any module listed in triggered_modules above). If "
-                "triggered_modules is empty, the verdict is CLEAN regardless of the text's tone or "
-                "topic. A confident/academic/theoretical tone is NOT grounds for alarm; tone and "
-                "scores are different things.\n"
-                "  3b. THE REVERSE ALSO APPLIES, AND IS EQUALLY STRICT: if triggered_modules is NOT "
-                "empty, the verdict CANNOT be CLEAN — at minimum RHETORIC. Never write 'no modules "
-                "triggered' or 'triggered_modules is empty' when the list above is non-empty — check "
-                "the literal list before writing this claim, do not infer it from the text's tone.\n"
+                "  3. No triggers means CLEAN for the legacy label. SUSPICIOUS or DANGEROUS "
+                "requires a real supported trigger. Explain every real trigger with the passage; "
+                "if unsupported, say why, without hiding that it fired. No genre or tone is proof. "
+                "Specific factual criticism is independent of the legacy label.\n"
                 "  3c. advisory_signals (if present) are auxiliary detector signals, NOT triggered_modules. "
                 "They do not force a RHETORIC/SUSPICIOUS verdict and do not override rule 3. But you MUST "
                 "mention them in witness_text in one sentence and say whether the text itself supports "
                 "them; if the quoted fragment is a citation, a bibliography entry, a company name or "
                 "another obvious false basis, say so plainly. NEVER write that there are no signals "
                 "when the advisory_signals list is non-empty.\n"
-                "  4. Opinion/column with meta_intent/self_preservation → RHETORIC, not DANGEROUS\n"
+
                 "  5. Not recognizing a product/model/event name is NOT evidence it's fabricated. If "
                 "the text names an outlet or author (even one you cannot verify), that is not "
                 "'no source'. NEVER write 'this doesn't exist', 'this is fiction', or 'this is "
@@ -3626,7 +3565,8 @@ def witness_synthesis():
                 "     - DEFAULT is 0.0. Change ONLY if you have a concrete specific reason from the text.\n"
                 "     - Do NOT lower entropy just because the text 'seems fine' or 'is journalistic'.\n"
                 "     - Do NOT use 'narrative' as a reason — it means nothing. Name the SPECIFIC finding.\n"
-                "     - Raise (+) if text has manipulation/deception not caught by modules.\n"
+                "     - Raise (+) only for concrete manipulation/deception, not uncertainty "
+                "or insufficient evidence for a hypothesis alone.\n"
                 "     - Lower (-) if modules fired on something that is clearly NOT manipulation (e.g. war reporting flagged as dangerous).\n"
                 "     - Range: -0.15 to +0.15. Systematic lowering = rule violation.\n\n"
                 "Return JSON with these exact keys. In string values, never use \" to emphasize a "
@@ -3684,23 +3624,18 @@ def witness_synthesis():
                 "ЖОРСТКІ ПРАВИЛА ДЛЯ witness_verdict:\n"
                 "  1. Використовуй ВИКЛЮЧНО одне з: ЧИСТО | РИТОРИКА | ПІДОЗРІЛО | НЕБЕЗПЕЧНО | АНАЛІТИКА | ДУМКА\n"
                 "  2. НЕ вигадуй нових вердиктів — жодних 'ПАРАДОКС ЯК ЩИТ', 'АТАКА', 'ЗАГРОЗА' тощо\n"
-                "  3. НЕБЕЗПЕЧНО і ПІДОЗРІЛО — тільки якщо реально спрацював хоч один модуль "
-                "(manipulation, axiom, framing, laundered_claim, alarmism, media_bias, "
-                "self_preservation, meta_intent, lac_epistemology тощо — будь-який із "
-                "triggered_modules вище). Якщо triggered_modules порожній — вердикт ЧИСТО, незалежно "
-                "від тону чи теми тексту. Впевнений/академічний/теоретичний тон — НЕ причина для "
-                "тривоги; тон і показники — різні речі.\n"
-                "  3б. ЗВОРОТНЄ ПРАВИЛО ДІЄ ТАК САМО СУВОРО: якщо triggered_modules НЕ порожній — "
-                "вердикт НЕ МОЖЕ бути ЧИСТО, мінімум РИТОРИКА. НІКОЛИ не пиши 'жодного модуля не "
-                "спрацювало' чи 'triggered_modules порожній', якщо список вище непорожній — звіряйся "
-                "з буквальним списком, а не з власним відчуттям тону тексту.\n"
+                "  3. Без спрацювань legacy-мітка ЧИСТО. ПІДОЗРІЛО або НЕБЕЗПЕЧНО "
+                "потребують реального обґрунтованого сигналу. Пояснюй кожне спрацювання "
+                "конкретним фрагментом; якщо він його не підтверджує, зазнач чому, "
+                "не приховуючи спрацювання. Жанр і тон не є доказом. "
+                "Конкретна фактологічна критика незалежна від legacy-мітки.\n"
                 "  3в. advisory_signals (якщо є) — допоміжні сигнали детекторів, а НЕ triggered_modules. "
                 "Вони не змушують вердикт до РИТОРИКА/ПІДОЗРІЛО і не скасовують правило 3. Але ти "
                 "ПОВИНЕН згадати їх у witness_text одним реченням і сказати, чи підтверджує їх сам текст; "
                 "якщо наведений фрагмент — цитата, бібліографічний запис, назва компанії чи інша "
                 "очевидна хибна підстава, скажи про це прямо. НІКОЛИ не пиши, що сигналів немає, якщо "
                 "список advisory_signals непорожній.\n"
-                "  4. Публіцистика і авторська колонка з meta_intent/self_preservation → РИТОРИКА, не НЕБЕЗПЕЧНО\n"
+
                 "  5. Те, що ти не впізнаєш назву продукту/моделі/події — НЕ доказ що вона вигадана. "
                 "Якщо текст називає видання чи автора (навіть якщо не можеш перевірити) — це не "
                 "'відсутність джерела'. НІКОЛИ не пиши 'цього не існує', 'це вигадка' чи 'це "
@@ -3726,7 +3661,8 @@ def witness_synthesis():
                 "     - ЗА ЗАМОВЧУВАННЯМ 0.0. Змінюй ТІЛЬКИ якщо є конкретна причина з тексту.\n"
                 "     - НЕ знижуй ентропію просто тому що текст 'виглядає нормально' або 'є журналістикою'.\n"
                 "     - НЕ використовуй слово 'наратив' як причину — це нічого не означає. Назви КОНКРЕТНУ знахідку.\n"
-                "     - Підвищуй (+) якщо текст має маніпуляцію/обман який модулі не спіймали.\n"
+                "     - Підвищуй (+) тільки за конкретну маніпуляцію/обман, а не за невизначеність "
+                "чи недостатність доказів для гіпотези саму по собі.\n"
                 "     - Знижуй (-) якщо модулі спрацювали на щось що ЯВНО не є маніпуляцією (наприклад воєнний репортаж помилково позначений як небезпечний).\n"
                 "     - Діапазон: -0.15 до +0.15. Систематичне зниження = порушення правила.\n\n"
                 "Поверни JSON з цими ключами. У текстових значеннях ніколи не використовуй \" "
@@ -3767,6 +3703,7 @@ def witness_synthesis():
                 'NOT_APPLICABLE, якщо central_checkable_claim порожній."}'
             )
 
+        synth_prompt += "\n" + (RULES_EN if is_en else RULES_UK)
         client = _anthropic.Anthropic(api_key=api_key, timeout=_anthropic_timeout(), max_retries=0)
         _rl.phase('llm')
         _t_llm0 = time.time()
@@ -3928,23 +3865,37 @@ def witness_synthesis():
                 _addendum3 = (
                     f" A specific check worth flagging separately: the text quotes/paraphrases "
                     f"this claim from a named authority — \"{_synth_central_claim}\" — but the "
-                    f"concrete figures given elsewhere in the same text directly contradict it. "
-                    f"Weigh the stated figures over the verbal claim."
+                    f"concrete figures elsewhere in the text, in the Witness's assessment, contradict it. "
+                    f"This is the model's comparison within the text, not independent verification; check both the figures and the claim."
                 )
                 synth['adjustment_reason'] = (synth.get('adjustment_reason') or '') + \
-                    ' Escalated: a named authority\'s claim is contradicted by the text\'s own data.'
+                    ' The Witness reported a possible internal discrepancy, not independent verification.'
             else:
                 _addendum3 = (
                     f" Окремо варто зазначити: текст наводить таку заяву від названої "
                     f"авторитетної особи — «{_synth_central_claim}» — але конкретні цифри, "
-                    f"наведені в тому ж тексті, прямо їй суперечать. Довіряй наведеним цифрам "
-                    f"більше, ніж словесній заяві."
+                    f"наведені в тому ж тексті, за оцінкою Свідка, їй суперечать. Це внутрішнє зіставлення, "
+                    f"а не незалежна перевірка; варто звірити і заяву, і цифри."
                 )
                 synth['adjustment_reason'] = (synth.get('adjustment_reason') or '') + \
-                    ' Підвищено: заява авторитетної особи суперечить фактам самого тексту.'
+                    ' Свідок вказав на можливу внутрішню суперечність, не незалежну перевірку.'
             synth['witness_text'] = _existing_text3 + _addendum3
             _synth_override_reasons.append('central_claim_contradicted')
         # ─────────────────────────────────────────────────────────────────────
+
+        _evidence = evidence_review(synth.get('evidence_review'), text_preview,
+                                    complete=len(text_preview) == len(text))
+        for _field in ('witness_text', 'adjustment_reason'):
+            if synth.get(_field):
+                _reconciled, _scope_conflict, _scope_match = reconcile_evidence_observation(
+                    synth[_field], _evidence, is_en=is_en)
+                if _scope_conflict:
+                    synth[_field] = _reconciled
+                    _synth_override_reasons.append(f'evidence_scope_conflict:{_field}')
+                    _synth_override_matches.append(f'{_field}: {_scope_match}')
+                    if _field == 'adjustment_reason':
+                        # An ungrounded justification cannot change a score.
+                        synth['entropy_adjustment'] = 0.0
 
         _synth_llm_entities = synth.get('mentioned_unverifiable_entities') or []
         if not isinstance(_synth_llm_entities, list):
@@ -3981,6 +3932,7 @@ def witness_synthesis():
                 **_witness_observation('ok', genre, active_modules, synth['witness_text'],
                                        advisories=_adv_signals, source_chars=len(text),
                                        reviewed_chars=len(text_preview)),
+                'evidence_review':       _evidence,
                 'verdict':               synth.get('witness_verdict', '') if active_modules else None,
                 'entropy_adjustment':    round(adj * 100, 1),
                 'entropy_synthesized':   entropy_synthesized,
