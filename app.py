@@ -1210,6 +1210,27 @@ def compute_entropy_boost(result: dict) -> dict:
     }
 
 
+# An entropy fallback is not a diagnosis of a particular type of influence.
+# Keep the raw core verdict and advisory signals for inspection, but require
+# public corroboration for the two generic critical fallback labels.
+def reconcile_entropy_verdict(result):
+    if (result.get('verdict') in {'КОНЦЕПТУАЛЬНЕ ЗМІШУВАННЯ', 'СЕМАНТИЧНИЙ ШУМ'}
+            and result.get('triggered_modules') == []):
+        diag = result.get('diagnostics') or {}
+        diag['entropy_fallback_original_verdict'] = result['verdict']
+        result['diagnostics'] = diag
+        result['status'] = 'WARNING'
+        result['verdict'] = 'ВИСОКА СТРУКТУРНА СКЛАДНІСТЬ'
+        result['explanation'] = (
+            'Формальна оцінка ентропії висока, але жоден модуль виявлення впливу, '
+            'маніпуляції, порожнечі чи абсурду не спрацював. Це сигнал складності '
+            'тексту (довжина, багато понять, протиставлення та компроміси), а не '
+            'доказ прийому впливу. Перевіряйте аргументацію критично, але не '
+            'трактуйте цей результат як ознаку маніпуляції.'
+        )
+    return result
+
+
 # ── INFLUENCE TIER ────────────────────────────────────────────────────────────
 _TIER_META = {
     0: {'tier':0,'label_uk':'ІНФОРМАЦІЙНИЙ ФОН','label_en':'INFORMATIONAL','color':'#4ade80',
@@ -1273,7 +1294,7 @@ def compute_influence_tier(result):
         return _make_tier(3, 'axiom', f'{round(axiom_score*100)}%')
     if mi_score >= 0.55 and mi_verdict not in ('TRANSPARENT', 'CLEAN', ''):
         return _make_tier(3, 'meta_intent', mi_verdict)
-    if entropy_pct >= 65:
+    if entropy_pct >= 65 and result.get('triggered_modules'):
         return _make_tier(3, 'entropy', f'{entropy_pct}%')
 
     # Читаємо laundered_claim
@@ -1326,6 +1347,13 @@ def compute_influence_tier(result):
     if void_val >= 0.40:
         return _make_tier(2, 'semantic_void', f'{round(void_val*100)}%')
     if entropy_pct >= 40:
+        if result.get('triggered_modules') == []:
+            meta = _make_tier(1, 'entropy', f'{entropy_pct}%')
+            meta['influence_tier'].update(
+                label_uk='СТРУКТУРНА СКЛАДНІСТЬ', label_en='STRUCTURAL COMPLEXITY',
+                desc_uk='Формальна складність без окремого спрацювання модулів; не встановлює архітектуру впливу.',
+                desc_en='Formal complexity without individual module triggers; does not establish an influence architecture.')
+            return meta
         return _make_tier(2, 'entropy', f'{entropy_pct}%')
 
     # Tier 1 — Риторична складність
@@ -2072,6 +2100,7 @@ def analyze():
         # ── Entropy boost: модулі множать ентропію ──────────────────────────
         boost = compute_entropy_boost(result)
         result.update(boost)
+        reconcile_entropy_verdict(result)
 
         tier = compute_influence_tier(result)
         result.update(tier)

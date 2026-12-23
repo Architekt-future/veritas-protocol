@@ -327,6 +327,33 @@ class ContextCompletenessChecker:
                 and bool(self._endorses_requirement.fullmatch(sentences[index + 1]))
                 and bool(self._extends_requirement.fullmatch(sentences[index + 2])))
 
+    # Distinguish a methodological dependency from an agent demanding
+    # compliance: require a data/indicator subject and an audit object.
+    _method_subject = re.compile(r'^\s*(?:(?:але|проте|однак)\s+)?(?:ці\s+)?(?:дані|показники|результати|розбіжності)(?:\s+разом)?\s*$', re.I)
+    _method_antecedent = re.compile(r'^ці\s+(?:показники|дані|результати|розбіжності)\b', re.I)
+    _method_anaphora = re.compile(r'^\s*(?:(?:але|проте|однак)\s+)?разом\s+вони\s*$', re.I)
+    _audit_object = re.compile(r'^\s+(?:перевірки|уточнення|зіставлення|реконструкції|відновлення\s+історії)\s+[^,;.!?]+[.!…]?$', re.I)
+    _local_metrics_appearance = re.compile(r'^на\s+рівні\s+[^,;.!?]+?\s+всі\s+ці\s+(?:метрики|показники)\s+можуть\s+виглядати\s+[^,;.!?]+[.!…]?$', re.I)
+    _different_level = re.compile(r'^на\s+рівні\s+(?:суспільної\s+мети|системи\s+загалом)\b[^;.!?]*\bможе\s+виявитися\b', re.I)
+    _metric_not_intrinsic = re.compile(r'^жоден\s+показник\b[^,;.!?]*\s+не\s+є\s+марним\s+сам\s+по\s+собі[.!…]?$', re.I)
+    _metric_substitution = re.compile(r'^патологією\s+стає\s+його\s+підміна\s+кінцевим\s+результатом[.!…]?$', re.I)
+
+    def _methodological_scope(self, match, clause, prev, following):
+        marker = match.group().lower()
+        if marker == 'вимагають':
+            prefix = clause[:match.start()]
+            return bool(self._audit_object.fullmatch(clause[match.end():])
+                        and (self._method_subject.fullmatch(prefix)
+                             or (self._method_anaphora.fullmatch(prefix)
+                                 and self._method_antecedent.match(prev))))
+        if marker == 'всі':
+            return bool(self._local_metrics_appearance.fullmatch(clause)
+                        and self._different_level.match(following))
+        if marker == 'жоден':
+            return bool(self._metric_not_intrinsic.fullmatch(clause)
+                        and self._metric_substitution.fullmatch(following))
+        return False
+
     def _contextual_qualification(self, match, clause: str,
                                   prev_sentence: str, next_sentence: str) -> bool:
         marker = match.group().lower()
@@ -477,6 +504,7 @@ class ContextCompletenessChecker:
             or self._qualified_universal_subject(match, clause, following)
             or self._contextual_qualification(match, clause, prev, following)
             or self._normative_symmetry(match, clause, sentences, index)
+            or self._methodological_scope(match, clause, prev, following)
             or (marker in {'ніколи', 'never'}
                 and self._enumerated_distinction(clause, sentences, index))
             or (marker in self._universal_marker

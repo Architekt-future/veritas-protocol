@@ -369,7 +369,7 @@ class VeritasCalibratedCore:
         # ============================================================
         self.ASYMMETRIC_ADVANTAGE_PATTERNS = [
             r'\bбезкоштовн',
-            r'\bбез втрат',
+            r'\bбез\s+втрат\b',
             r'\bбез ризик',
             r'\bгарантован[а-яіїє\']*\s+(результат|успіх)',
             r'\b100%\s+(успіх|гарантія)',
@@ -1854,7 +1854,7 @@ class VeritasCalibratedCore:
                 explanation = 'Текст будує оповідь навколо збігу в часі — дві події відбулись поруч, і читач сам домальовує зв\'язок між ними. Це не обов\'язково брехня: обидва факти можуть бути реальними. Але «після» не означає «через» — перевірте чи є пряме підтвердження зв\'язку між подіями.'
             else:
                 status, verdict = 'WARNING', 'АБСТРАКТНА СКЛАДНІСТЬ'
-                explanation = 'Текст оперує загальними поняттями без конкретних фактів або прикладів. Це не обов\'язково маніпуляція, але перевірити такі твердження складно. Шукайте конкретні цифри, джерела та факти перш ніж довіряти.'
+                explanation = 'Формальна ентропія вказує на складність тексту. Це може бути наслідком абстрактних понять, довжини або зіставлення різних рівнів аналізу; сама оцінка не встановлює відсутності конкретних фактів, прикладів чи маніпуляції.'
         elif final_score > 0.15:
             # v14.3: Diplomat label (was "ПРИЙНЯТНА ІНФОРМАЦІЯ")
             # CONSPIRACY_NEWS with low score = still note the framing
@@ -2327,7 +2327,7 @@ class VeritasCalibratedCore:
                     module='LAC_MODULE_I',
                     vtype='ZERO_COST_PROPOSITION',
                     severity=0.7,
-                    evidence=[pattern[:30]],
+                    evidence=[re.search(pattern, text_lower, re.IGNORECASE).group()[:80]],
                     context='Пропозиція без trade-off (V ∩ L = ∅)'
                 ))
                 break  # one per text max
@@ -2437,29 +2437,33 @@ class VeritasCalibratedCore:
         if word_count < 30:
             return violations
 
-        detected_domains = set()
-
-        # detect domains using word boundaries
-        for domain, config in self.DOMAIN_BOUNDARIES.items():
-            # v30.4: «ентропія» сама по собі не доводить домен physics
-            _domain_text = (_vg.neutralize_domain_metaphors(domain, text_lower)
-                            if VIOLATION_GUARDS_AVAILABLE else text_lower)
-            if any(re.search(rf'\b{re.escape(term)}\b', _domain_text) for term in config['terms']):
-                detected_domains.add(domain)
-
-        # check forbidden mixings
-        for domain in detected_domains:
-            forbidden_cats = self.DOMAIN_BOUNDARIES[domain]['forbidden']
-            for forbidden_cat in forbidden_cats:
-                if forbidden_cat in self.DOMAIN_TERM_SETS:
-                    forbidden_terms = self.DOMAIN_TERM_SETS[forbidden_cat]
-                    if any(re.search(rf'\b{re.escape(term)}\b', text_lower) for term in forbidden_terms):
+        # Co-occurrence across unrelated paragraphs is not conceptual mixing.
+        # Keep a bounded, local lexical cue; generic homonyms cannot on their
+        # own establish a forbidden domain. This is still a heuristic.
+        ambiguous = {'контроль', 'вимір', 'паралельний', 'енергетичний'}
+        found_pairs = set()
+        sentences = re.split(r'(?<=[.!?…])\s+|\n+', text_lower)
+        for sentence in sentences:
+            for domain, config in self.DOMAIN_BOUNDARIES.items():
+                domain_text = (_vg.neutralize_domain_metaphors(domain, sentence)
+                               if VIOLATION_GUARDS_AVAILABLE else sentence)
+                if domain == 'medicine':
+                    domain_text = re.sub(r'\bінституційний\s+імунітет\b', ' ', domain_text)
+                if not any(re.search(rf'\b{re.escape(term)}\b', domain_text)
+                           for term in config['terms']):
+                    continue
+                for forbidden_cat in config['forbidden']:
+                    pair = (domain, forbidden_cat)
+                    if pair in found_pairs:
+                        continue
+                    terms = self.DOMAIN_TERM_SETS.get(forbidden_cat, [])
+                    if any(term not in ambiguous and re.search(rf'\b{re.escape(term)}\b', sentence)
+                           for term in terms):
+                        found_pairs.add(pair)
                         violations.append(LogicalViolation(
-                            module='DOMAIN',
-                            vtype='DOMAIN_COLLAPSE',
-                            severity=0.6,
-                            evidence=[f'{domain}+{forbidden_cat}'],
-                            context=f'Порушення кордону: {domain} змішано з {forbidden_cat}'
+                            module='DOMAIN', vtype='DOMAIN_COLLAPSE', severity=0.6,
+                            evidence=[f'{domain}+{forbidden_cat}', sentence[:200]],
+                            context=f'Локальний збіг доменів: {domain} та {forbidden_cat}'
                         ))
 
         return violations
