@@ -204,8 +204,10 @@ class ContextCompletenessChecker:
     _clause_break = re.compile(r';|,\s*(?=(?:але|проте|однак|натомість|but|however)\b)', re.I)
     _hypothetical = re.compile(
         r'\b(?:якщо|якби|припустимо|припустімо|гіпотетично|у\s+разі|if|suppose|hypothetically)\b', re.I)
+    _uncertain_intro = re.compile(r'^\s*(?:можливо|perhaps|possibly)\s*,', re.I)
     _non_entailment = re.compile(
         r'\b(?:не\s+(?:довод\w*|означа\w*|підтверджу\w*|свідч\w*)|'
+        r'не\s+випливає\s*,\s*що|'
         r'does\s+not\s+(?:prove|mean|confirm|establish)|doesn.t\s+(?:prove|mean|confirm|establish))\b',
         re.I)
     _direct_negation = re.compile(r'\b(?:не|not)\s+(?:є\s+|було\s+|be\s+)?$', re.I)
@@ -523,6 +525,8 @@ class ContextCompletenessChecker:
         return (
             self._hypothetical.search(prefix)
             or self._non_entailment.search(prefix)
+            or (marker in (self._universal_marker | {'ніколи', 'never'})
+                and self._uncertain_intro.match(prefix))
             or self._direct_negation.search(prefix)
             or self._negated_description.search(prefix)
             or self._in_title(match, clause)
