@@ -400,6 +400,45 @@ class ContextCompletenessChecker:
         overlap = self._topic(claim) & self._topic(candidate)
         return len(overlap) >= 2 or any(len(term) >= 9 for term in overlap)
 
+    # Universal quantifiers do not turn a bounded appearance, a proposed
+    # configuration, an epistemic limitation, or a falsifiability condition
+    # into an assertion of an actual universal outcome. Match the precise
+    # local construction; other strong cues remain independently eligible.
+    _bounded_appearance_prefix = re.compile(
+        r'^за\s+(?:короткого|обмеженого)\s+(?:часового\s+)?горизонту\s+оцінювання\s+$', re.I)
+    _bounded_appearance_after = re.compile(
+        r'^\s+ці\s+(?:рішення|втручання|заходи)\s+можуть\s+виглядати\s+'
+        r'(?:успішними|ефективними|результативними)[.!…]?$', re.I)
+    _declarative_configuration_prefix = re.compile(
+        r'^\s*(?:(?:і\s+)?нарешті,\s*)?можна\s+декларативно\s+визнавати\s+$', re.I)
+    _declarative_configuration_after = re.compile(
+        r'^\s+(?:(?:дві|три|чотири)\s+)?категорії\s*,\s*залишаючи\s+'
+        r'механізми\s+їх\s+реалізації\s+під\s+(?:виключним\s+)?контролем\s+'
+        r'[^,;.!?]+[.!…]?$', re.I)
+    _epistemic_limit_prefix = re.compile(
+        r'^\s*(?:на\s+момент\s+формулювання\s+цих\s+гіпотез\s+)?'
+        r'(?:ми\s+)?не\s+маємо\s+підстав\s+(?:класифікувати|оцінювати)\s+$', re.I)
+    _epistemic_limit_after = re.compile(
+        r'^\s+майбутні\s+(?:рішення|наслідки|результати)\b[^,;.!?]*[.!…]?$', re.I)
+    _falsifiability_prefix = re.compile(
+        r'^проблема\s+виникає\s+тоді,\s*коли\s+$', re.I)
+    _falsifiability_after = re.compile(
+        r'^\s+можливий\s+результат\s+не\s+здатний\s+спростувати\s+'
+        r'(?:декларацію|твердження|гіпотезу)\b[^,;.!?]+[.!…]?$', re.I)
+
+    def _scoped_universal_configuration(self, match, clause: str) -> bool:
+        marker = match.group().casefold()
+        prefix, after = clause[:match.start()], clause[match.end():]
+        if marker == 'всі':
+            return any(a.fullmatch(prefix) and b.fullmatch(after) for a, b in (
+                (self._bounded_appearance_prefix, self._bounded_appearance_after),
+                (self._declarative_configuration_prefix, self._declarative_configuration_after),
+                (self._epistemic_limit_prefix, self._epistemic_limit_after),
+            ))
+        return (marker == 'жоден'
+                and bool(self._falsifiability_prefix.fullmatch(prefix))
+                and bool(self._falsifiability_after.fullmatch(after)))
+
     def _qualified_universal_subject(self, match, clause: str, next_sentence: str) -> bool:
         marker = match.group().lower()
         after = clause[match.end():]
@@ -502,6 +541,7 @@ class ContextCompletenessChecker:
                 and self._formal_setup.fullmatch(clause)
                 and self._functional_rejoinder.match(following))
             or self._qualified_universal_subject(match, clause, following)
+            or self._scoped_universal_configuration(match, clause)
             or self._contextual_qualification(match, clause, prev, following)
             or self._normative_symmetry(match, clause, sentences, index)
             or self._methodological_scope(match, clause, prev, following)

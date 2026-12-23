@@ -370,7 +370,7 @@ class VeritasCalibratedCore:
         self.ASYMMETRIC_ADVANTAGE_PATTERNS = [
             r'\bбезкоштовн',
             r'\bбез\s+втрат\b',
-            r'\bбез ризик',
+            r'\bбез\s+ризик(?:у|ів|а)?\b',
             r'\bгарантован[а-яіїє\']*\s+(результат|успіх)',
             r'\b100%\s+(успіх|гарантія)',
             r'\bабсолютно\s+безпечн',
@@ -2322,12 +2322,26 @@ class VeritasCalibratedCore:
 
         # asymmetric advantage patterns
         for pattern in self.ASYMMETRIC_ADVANTAGE_PATTERNS:
-            if re.search(pattern, text_lower, re.IGNORECASE):
+            hit = None
+            for match in re.finditer(pattern, text_lower, re.IGNORECASE):
+                # "cannot do X without risk" asserts a trade-off, not its
+                # absence. Keep the exception within the immediately
+                # preceding clause and only for this specific cue.
+                if re.fullmatch(r'без\s+ризик(?:у|ів|а)?', match.group(), re.I):
+                    left = re.split(r'[.!?;:\n,]', text_lower[:match.start()])[-1]
+                    if re.fullmatch(
+                            r'\s*(?:[-–—•*]\s*)?не\s+мож(?:е|уть)\s+'
+                            r'(?:(?!і\b|й\b|та\b|або\b|але\b)[^\W\d_]+\s+){1,7}',
+                            left, re.I):
+                        continue
+                hit = match
+                break
+            if hit is not None:
                 violations.append(LogicalViolation(
                     module='LAC_MODULE_I',
                     vtype='ZERO_COST_PROPOSITION',
                     severity=0.7,
-                    evidence=[re.search(pattern, text_lower, re.IGNORECASE).group()[:80]],
+                    evidence=[hit.group()[:80]],
                     context='Пропозиція без trade-off (V ∩ L = ∅)'
                 ))
                 break  # one per text max
