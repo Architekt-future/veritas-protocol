@@ -27,6 +27,11 @@ RULES_UK = (
     "support: SUFFICIENT|PARTIAL|INSUFFICIENT|UNKNOWN|NOT_APPLICABLE}. "
     "SUFFICIENT означає лише достатність наведеного матеріалу для саме "
     "цього висновку, не незалежну верифікацію факту.\n"
+    "Повертай тільки явно запитані ключі JSON; жодних додаткових масивів, "
+    "пояснень чи дублювання. Вибери один найважливіший висновок, "
+    "коротку дослівну цитату (до 25 слів), максимум 3 нерозпізнані сутності. "
+    "Для witness_text до 90 слів, решта текстових полів до 30 слів кожне. "
+    "Обов’язково закрий JSON.\n"
 )
 RULES_EN = (
     "SHARED EVIDENCE RULE: distinguish (1) the presence of specific reports "
@@ -49,6 +54,11 @@ RULES_EN = (
     "support: SUFFICIENT|PARTIAL|INSUFFICIENT|UNKNOWN|NOT_APPLICABLE}. "
     "SUFFICIENT means sufficient supplied material for that particular "
     "conclusion, not independent fact verification.\n"
+    "Return only explicitly requested JSON keys; no additional arrays, "
+    "explanations, or duplication. Choose one central claim, a short verbatim "
+    "excerpt (up to 25 words), at most 3 unrecognized entities. "
+    "Keep witness_text within 90 words and other text fields within 30 words each. "
+    "Always close the JSON object.\n"
 )
 
 # Only unscoped absence language. Do not equate lack of proof of a named

@@ -2290,7 +2290,14 @@ function renderResults(data) {
     // Metrics
     const txt = data.extracted_text || '';
     document.getElementById('charCount').textContent   = diag.char_count || txt.length || 0;
-    document.getElementById('wordCount').textContent   = diag.word_count || 0;
+    const analysisScope = data.analysis_scope || {};
+    const wordMetric = document.getElementById('wordCount');
+    wordMetric.textContent = analysisScope.truncated
+        ? `${analysisScope.analyzed_words} / ${analysisScope.input_words}`
+        : (diag.word_count || 0);
+    wordMetric.title = analysisScope.truncated
+        ? (currentLang === 'uk' ? 'Ядро перевірило лише початок тексту' : 'Core analyzed only the beginning of the text')
+        : '';
     document.getElementById('cohesionScore').textContent = (diag.logical_cohesion || 0).toFixed(2);
     document.getElementById('voidScore').textContent   = (diag.semantic_void_score || 0).toFixed(2);
     document.getElementById('absurdityScore').textContent = (diag.absurdity_score || 0).toFixed(2);

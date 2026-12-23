@@ -184,7 +184,8 @@ from collections import defaultdict
 # Єдине джерело правди: і для виклику API, і для запису в witness_log,
 # щоб max_tokens у логах не розходився з реальним.
 APP_VERSION = 'v30.7'
-WITNESS_MAX_TOKENS = 1200   # /api/oracle та /api/synthesis
+ANALYSIS_MAX_WORDS = 3000    # /api/analyze: ліміт детерміністичного ядра
+WITNESS_MAX_TOKENS = 1800   # /api/oracle та /api/synthesis: верхня межа, не гарантована витрата
 ARD_MAX_TOKENS = 1000       # /api/ard
 
 # v30.4: таймаут виклику Anthropic (Haiku). gunicorn (sync, timeout=30с) вбиває
@@ -1391,6 +1392,21 @@ def _analyze_deadline(req_t0: float) -> float:
     return ANALYZE_TIMEOUT_S
 
 
+def _bound_analysis_text(text: str):
+    """Bound the core input without changing the order or paragraph boundaries."""
+    input_words = len(text.split())
+    if input_words <= ANALYSIS_MAX_WORDS:
+        return text, {'input_words': input_words, 'analyzed_words': input_words,
+                      'limit_words': ANALYSIS_MAX_WORDS, 'truncated': False}
+    # Find the exact end of the last retained non-whitespace token.
+    import re
+    from itertools import islice
+    last_word = next(islice(re.finditer(r'\S+', text), ANALYSIS_MAX_WORDS - 1, None))
+    bounded = text[:last_word.end()]
+    return bounded, {'input_words': input_words, 'analyzed_words': ANALYSIS_MAX_WORDS,
+                     'limit_words': ANALYSIS_MAX_WORDS, 'truncated': True}
+
+
 @app.route('/api/analyze', methods=['GET', 'POST'])
 @_serialize_analyze
 def analyze():
@@ -1971,34 +1987,11 @@ def analyze():
         alarmism_result = alarmism_detector.analyze(text)
         print(f'🚨 ALARMISM: verdict={alarmism_result.verdict} score={alarmism_result.score}')
 
-        # Обрізаємо до 2500 слів перед аналізом — запобігає таймауту воркера
-        # Маніпулятивні патерни завжди в першій третині тексту
-        # ФІКС: text.split() без аргументів + ' '.join() тут (як і в скрапері
-        # вище) з'їдав \n і повертав текст одним рядком — тому
-        # calculate_logical_cohesion() (structural_cohesion) не бачив жодних
-        # межу абзаців/заголовків для БУДЬ-ЯКОГО тексту довшого за 2500 слів,
-        # незалежно від того, скрапнутий він чи вставлений вручну.
-        # Обрізаємо по словах, але зберігаємо межі рядків.
-        _analyze_words = text.split()
-        if len(_analyze_words) > 2500:
-            print(f'✂️  Text trimmed for analysis: {len(_analyze_words)} → 2500 words')
-            _budget = 2500
-            _kept_lines = []
-            for _line in text.split('\n'):
-                if _budget <= 0:
-                    break
-                _lw = _line.split()
-                if not _lw:
-                    continue
-                if len(_lw) <= _budget:
-                    _kept_lines.append(_line)
-                    _budget -= len(_lw)
-                else:
-                    _kept_lines.append(' '.join(_lw[:_budget]))
-                    _budget = 0
-            text_for_analysis = '\n'.join(_kept_lines).strip()
-        else:
-            text_for_analysis = text
+        # Keep the cap explicit and report coverage; downstream detectors that
+        # deliberately use the full text retain their existing scope.
+        text_for_analysis, analysis_scope = _bound_analysis_text(text)
+        if analysis_scope['truncated']:
+            print(f"✂️  Text trimmed for analysis: {analysis_scope['input_words']} → {analysis_scope['analyzed_words']} words")
 
         # Analyze text — з timeout guard щоб regex backtracking не вбивав воркер
         import concurrent.futures as _cf
@@ -2061,7 +2054,7 @@ def analyze():
             diag_obj['media_bias_flagged']  = media_bias_result.is_flagged
         ctx_dbg = result.get('context', {})
         print(f'🌐 CONTEXT: available={ctx_dbg.get("available")} verdict={ctx_dbg.get("verdict")} score={ctx_dbg.get("score")}')
-        ctx_summary = ctx_dbg.get('summary', {})
+        ctx_summary = ctx_dbg.get('summary') or {}
         print(f'🌐 HOT_TOPICS: {ctx_summary.get("top_topics", [])[:8]}')
         print(f'🌐 SIGNALS: {ctx_dbg.get("signals", [])}')
         
@@ -2074,6 +2067,7 @@ def analyze():
             result['scraped_url'] = url
         # Full clean text for oracle — no slicing, both URL and direct input
         result['article_text'] = text
+        result['analysis_scope'] = analysis_scope
 
         # ── Entropy boost: модулі множать ентропію ──────────────────────────
         boost = compute_entropy_boost(result)
