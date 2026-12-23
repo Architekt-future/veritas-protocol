@@ -21,6 +21,42 @@ class AlternativePositionTests(unittest.TestCase):
         sentence = "Залізничне сполучення завжди відновлюється повністю."
         self.assertEqual(self.alternative(sentence)['claim_excerpt'], sentence)
 
+    def test_illustrative_audit_request_is_not_coercion(self):
+        self.assertIsNone(self.alternative(
+            "Уявімо, що під час пожежі постачальник води перекриває кран. "
+            "Пожежники повідомляють про неможливість працювати. "
+            "Мешканці вимагають встановити, хто перекрив воду."))
+
+    def test_audit_request_without_local_illustration_remains_checked(self):
+        claim = "Мешканці вимагають встановити, хто перекрив воду."
+        self.assertEqual(self.alternative(claim)['claim_excerpt'], claim)
+        self.assertEqual(self.alternative(
+            "Уявімо, що сталася аварія. Сервіс не працює. Чекаємо на звіт. "
+            + claim)['claim_excerpt'], claim)
+
+    def test_illustration_does_not_exempt_coercion(self):
+        claim = "Мешканці вимагають мовчати про аварію."
+        self.assertEqual(self.alternative("Уявімо, що сталася аварія. "
+                                          + claim)['claim_excerpt'], claim)
+
+    def test_illustration_does_not_exempt_coordinated_demand(self):
+        claim = "Мешканці вимагають встановити, хто перекрив воду та покарати його."
+        self.assertEqual(self.alternative("Уявімо, що сталася аварія. "
+                                          + claim)['claim_excerpt'], claim)
+
+    def test_illustrative_audit_does_not_hide_independent_claim(self):
+        context = ("Уявімо, що сталася аварія. "
+                   "Мешканці вимагають встановити, хто перекрив воду")
+        claim = "Оператор завжди приховує затримки."
+        self.assertEqual(self.alternative(context + ". " + claim)['claim_excerpt'], claim)
+        self.assertEqual(self.alternative(context + ", але оператор завжди приховує затримки.")[
+            'claim_excerpt'], "але оператор завжди приховує затримки.")
+
+    def test_illustrative_audit_does_not_hide_categorical_cue(self):
+        claim = "Мешканці вимагають встановити, хто завжди приховує докази."
+        self.assertEqual(self.alternative("Уявімо, що сталася аварія. "
+                                          + claim)['claim_excerpt'], claim)
+
     def test_negated_entailment(self):
         self.assertIsNone(self.alternative(
             "Це не доводить, що всі цивільні послуги повернулися до звичного режиму."))

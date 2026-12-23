@@ -356,6 +356,22 @@ class ContextCompletenessChecker:
                         and self._metric_substitution.fullmatch(following))
         return False
 
+    # A request to determine authorship or facts in an explicitly introduced
+    # illustration is not itself a categorical allegation of coercion.
+    # Limit the opener to the preceding two sentences and the exemption to
+    # this cue, a single epistemic infinitive and an indirect question.
+    # Do not extend it to coordinated demands or other strong claims.
+    _illustration_opener = re.compile(r'^\s*(?:уявімо|уявіть),\s*що\b', re.I)
+    _illustrative_audit_object = re.compile(
+        r'^\s+(?:встановити|з[’\x27]ясувати|перевірити),\s*(?:хто|що|коли|чому|як|чи)\s+'
+        r'(?:(?!\b(?:і|й|та|або)\b)[^,;.!?])+[.!…]?$', re.I)
+
+    def _illustrative_audit_request(self, match, clause, sentences, index):
+        return (match.group().casefold() == 'вимагають'
+                and bool(self._illustrative_audit_object.fullmatch(clause[match.end():]))
+                and any(self._illustration_opener.match(s)
+                        for s in sentences[max(0, index - 2):index]))
+
     def _contextual_qualification(self, match, clause: str,
                                   prev_sentence: str, next_sentence: str) -> bool:
         marker = match.group().lower()
@@ -549,6 +565,7 @@ class ContextCompletenessChecker:
             or self._contextual_qualification(match, clause, prev, following)
             or self._normative_symmetry(match, clause, sentences, index)
             or self._methodological_scope(match, clause, prev, following)
+            or self._illustrative_audit_request(match, clause, sentences, index)
             or (marker in {'ніколи', 'never'}
                 and self._enumerated_distinction(clause, sentences, index))
             or (marker in self._universal_marker
