@@ -1,0 +1,33 @@
+// Offline DOM contract test for the actual inline renderer, no network/LLM.
+const fs = require('node:fs');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+const html = fs.readFileSync(require('node:path').join(__dirname, 'index.html'), 'utf8');
+const translate = html.slice(html.indexOf('function translateCompleteness(cc)'), html.indexOf('// Нотатка source_context'));
+const render = html.slice(html.indexOf('    // Context completeness (advisory layer)'), html.indexOf('    // Source context (advisory layer)'));
+assert.ok(translate.includes('scope_advisories'));
+assert.ok(render.includes('completenessScope'));
+const nodes = Object.fromEntries([...html.matchAll(/id="(completeness[^"]*)"/g)].map(([,id])=>[id,{textContent:'',style:{}}]));
+const ctx = vm.createContext({document:{getElementById(id){assert.ok(nodes[id], id);return nodes[id];}},currentLang:'uk',
+    COMPLETENESS_VERDICT_EN:{},COMPLETENESS_NOTE_EN:{},COMPLETENESS_DIM_EN:{},COMPLETENESS_HINT_EN:{}});
+vm.runInContext(translate+'\nfunction display(data){\n'+render+'\n}',ctx);
+const scope = {dimension:'ШИРОТА УЗАГАЛЬНЕННЯ',dimension_en:'GENERALIZATION SCOPE',hint:'Перевірте обсяг.',hint_en:'Check scope.',claim_excerpt:'Людина завжди потребувала доступу до знань.'};
+const missing = {dimension:'АЛЬТЕРНАТИВНА ПОЗИЦІЯ',hint:'Перевірте.',claim_excerpt:'Оператор завжди приховує докази.'};
+const data = (score, missing_dimensions, scope_advisories) => ({context_completeness:{score,missing_dimensions,scope_advisories}});
+ctx.display(data(0,[],[scope]));
+assert.equal(nodes.completenessPanel.style.display,'block');
+assert.equal(nodes.completenessMissing.style.display,'none');
+assert.equal(nodes.completenessScope.style.display,'block');
+assert.match(nodes.completenessScope.textContent,/ШИРОТА УЗАГАЛЬНЕННЯ/);
+ctx.currentLang='en';ctx.display(data(0,[],[scope]));
+assert.match(nodes.completenessScope.textContent,/GENERALIZATION SCOPE: Check scope/);
+ctx.currentLang='uk';ctx.display(data(.25,[missing],[scope]));
+assert.equal(nodes.completenessMissing.style.display,'block');
+assert.equal(nodes.completenessScope.style.display,'block');
+assert.match(nodes.completenessMissingList.textContent,/Оператор завжди/);
+ctx.display(data(.25,[missing],undefined));
+assert.equal(nodes.completenessScope.style.display,'none');
+assert.equal(nodes.completenessScope.textContent,'');
+ctx.display(data(0,[],[]));
+assert.equal(nodes.completenessPanel.style.display,'none');
+console.log('5 UI states PASS: scope-only UK/EN, mixed, legacy, cleared.');

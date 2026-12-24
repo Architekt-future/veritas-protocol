@@ -2016,6 +2016,7 @@ class VeritasCalibratedCore:
                 'verdict': completeness_result['completeness_verdict'],
                 'note': completeness_result['completeness_note'],
                 'missing_dimensions': completeness_result['missing_dimensions'],
+                'scope_advisories': completeness_result.get('scope_advisories', []),
                 'is_advisory_only': True,
             },
             # SOURCE CONTEXT LAYER — never affects verdict or entropy

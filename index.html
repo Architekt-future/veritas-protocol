@@ -649,6 +649,7 @@
                     <div style="font-size:0.75em; color:#888; margin-bottom:4px;" id="i18n-missing_dims">⚠️ Відсутні виміри:</div>
                     <div id="completenessMissingList" style="font-size:0.75em; color:#66aacc;"></div>
                 </div>
+                <div id="completenessScope" style="display:none; margin-top:6px; font-size:0.75em; color:#b5c5d4; white-space:pre-line;"></div>
                 <div style="margin-top:8px; font-size:0.7em; color:#556; font-style:italic;" id="i18n-advisory_note">
                     👁 Свідок фіксує — не судить. Це порада, не вирок.
                 </div>
@@ -1538,6 +1539,13 @@ function translateCompleteness(cc) {
         out.missing_dimensions = cc.missing_dimensions.map(m => ({
             dimension: COMPLETENESS_DIM_EN[m.dimension]  || m.dimension,
             hint:      m.hint_en || COMPLETENESS_HINT_EN[m.hint] || m.hint,
+            claim_excerpt: m.claim_excerpt,
+        }));
+    }
+    if (cc.scope_advisories) {
+        out.scope_advisories = cc.scope_advisories.map(m => ({
+            dimension: m.dimension_en || m.dimension,
+            hint: m.hint_en || m.hint,
             claim_excerpt: m.claim_excerpt,
         }));
     }
@@ -2482,7 +2490,7 @@ function renderResults(data) {
     // Context completeness (advisory layer)
     const completenessPanel = document.getElementById('completenessPanel');
     const cc = translateCompleteness(data.context_completeness);
-    if (cc && cc.score > 0) {
+    if (cc && (cc.score > 0 || (cc.scope_advisories && cc.scope_advisories.length))) {
         document.getElementById('completenessVerdict').textContent = cc.verdict || '—';
         document.getElementById('completenessNote').textContent    = cc.note || '';
         const missingEl = document.getElementById('completenessMissing');
@@ -2494,6 +2502,16 @@ function renderResults(data) {
             missingEl.style.display = 'block';
         } else {
             missingEl.style.display = 'none';
+        }
+        const scopeEl = document.getElementById('completenessScope');
+        if (cc.scope_advisories && cc.scope_advisories.length) {
+            scopeEl.textContent = cc.scope_advisories.map(m =>
+                `ℹ️ ${m.dimension}: ${m.hint}${m.claim_excerpt ? ' «' + m.claim_excerpt + '»' : ''}`
+            ).join('\n');
+            scopeEl.style.display = 'block';
+        } else {
+            scopeEl.textContent = '';
+            scopeEl.style.display = 'none';
         }
         completenessPanel.style.display = 'block';
     } else { completenessPanel.style.display = 'none'; }

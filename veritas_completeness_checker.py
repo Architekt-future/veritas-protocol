@@ -109,6 +109,19 @@ class ContextCompletenessChecker:
         # scenarios, cited titles or explicitly qualified propositions are
         # not enough to demand unrelated causal/consequential context.
         candidates = list(self._claim_candidates(text))
+        # A narrowly recognized generic epistemic background claim can
+        # warrant precision about its temporal scope without a missing-
+        # alternative verdict. Do not waive other independent strong cues.
+        scope_candidates = [c for c in candidates if self._scope_only_claim(c[2])]
+        candidates = [c for c in candidates if not self._scope_only_claim(c[2])]
+        scope_advisories = [
+            {'dimension': 'ШИРОТА УЗАГАЛЬНЕННЯ',
+             'dimension_en': 'GENERALIZATION SCOPE',
+             'hint': 'Універсальний часовий маркер узагальнює історичну потребу. Перевірте, чи обґрунтований такий широкий обсяг; це не вимога альтернативної позиції.',
+             'hint_en': 'A universal temporal marker generalizes a historical need. Check whether this breadth is justified; this is not a request for an alternative position.',
+             'claim_excerpt': self._excerpt(c[2])}
+            for c in scope_candidates
+        ]
         has_strong_claim = bool(candidates)
         first_claim = self._excerpt(candidates[0][2]) if candidates else None
 
@@ -191,6 +204,7 @@ class ContextCompletenessChecker:
             'completeness_note':    note,
             'completeness_note_en': note_en,
             'missing_dimensions':   missing,
+            'scope_advisories':      scope_advisories,
             'is_advisory_only':     True,
         }
 
@@ -578,6 +592,8 @@ class ContextCompletenessChecker:
             or self._contextual_qualification(match, clause, prev, following)
             or self._normative_symmetry(match, clause, sentences, index)
             or self._methodological_scope(match, clause, prev, following)
+            or self._criterion_distinction(match, clause, prev)
+            or (marker == 'жоден' and self._declaration_insufficient.fullmatch(clause))
             or (marker == 'вимагають' and self._qualified_property_requirement.fullmatch(clause))
             or (marker == 'загроза' and self._ceased_threat_perception.search(prefix))
             or self._illustrative_audit_request(match, clause, sentences, index)
@@ -588,6 +604,69 @@ class ContextCompletenessChecker:
                      or self._ability_before_object.search(prefix)
                      or self._negated_proposal_before_object.search(prefix)))
         )
+
+    # Generic epistemic background: a human need for knowledge beyond
+    # firsthand experience. This is a scope check, not an exemption by
+    # genre or an exemption for always/never in claims about actors.
+    # Full-clause shapes prevent coordinated categorical claims from
+    # being concealed; any second strong cue keeps the original routing.
+    _generic_epistemic_need = re.compile(
+        r'^\s*(?:людина|люди|людство)\s+завжди\s+'
+        r'(?:потребувал[аои]|потребує|потребують)\s+'
+        r'доступу\s+до\s+(?:знань|інформації)'
+        r'(?:\s*,\s*як[іа]\s+(?:перебувал[аи]|перебувають|перебуває)\s+за\s+межами'
+        r'\s+(?:її|їхнього|їх|свого)\s+безпосереднього\s+досвіду'
+        r'|\s+поза\s+межами\s+(?:її|їхнього|свого)\s+безпосереднього\s+досвіду)?[.!…]?$', re.I)
+    _generic_epistemic_need_en = re.compile(
+        r'^\s*(?:humans|human beings|people|humanity)\s+(?:have\s+|has\s+)?always\s+'
+        r'(?:needed|need|needs)\s+access\s+to\s+(?:knowledge|information)'
+        r'(?:\s+beyond\s+(?:their|its|direct|firsthand)\s*(?:own\s+)?'
+        r'(?:direct\s+|firsthand\s+)?experience)?[.!…]?$', re.I)
+
+    def _scope_only_claim(self, clause: str) -> bool:
+        if not (self._generic_epistemic_need.fullmatch(clause)
+                or self._generic_epistemic_need_en.fullmatch(clause)):
+            return False
+        cues = [m.group().casefold() for p in self.strong_claim_patterns
+                for m in re.finditer(p, clause, re.I)]
+        return cues in (['завжди'], ['always'])
+
+    # A criterion can entail a methodological distinction without an
+    # agent demanding compliance. A pronoun is accepted only with an
+    # immediately preceding explicit, non-agent criterion antecedent.
+    _distinction_subject = re.compile(r'^\s*(?:ці\s+|запропоновані\s+|методологічні\s+)?'
+        r'(?:критерії|принципи|методики|методології)\s*$', re.I)
+    _distinction_antecedent = re.compile(r'^\s*(?:ці\s+|запропоновані\s+)?'
+        r'(?:критерії|принципи|методики|методології)\s+не\s+вимагають\s+'
+        r'відсутності\s+[^,;.!?]+[.!…]?$', re.I)
+    _distinction_anaphora = re.compile(r'^\s*вони\s*$', re.I)
+    _distinction_item = (
+        r'(?:природних\s+наслідків|обґрунтованої\s+відповідальності|'
+        r'карального\s+примусу\s+за\s+сам\s+факт\s+відмови|'
+        r'джерел[а]?|змісту\s+джерела|фактів|оцінок|нормативної\s+оцінки|'
+        r'інтерпретацій|доказів|гіпотез)')
+    _conceptual_distinction = re.compile(
+        r'^\s+(?:розмежування|розрізнення)\s+' + _distinction_item
+        + r'(?:(?:,\s*|\s+(?:та|і|й)\s+)' + _distinction_item
+        + r'){0,5}[.!…]?$', re.I)
+
+    def _criterion_distinction(self, match, clause: str, prev: str) -> bool:
+        if match.group().casefold() != 'вимагають':
+            return False
+        prefix, after = clause[:match.start()], clause[match.end():]
+        return bool(self._conceptual_distinction.fullmatch(after)
+                    and (self._distinction_subject.fullmatch(prefix)
+                         or (self._distinction_anaphora.fullmatch(prefix)
+                             and self._distinction_antecedent.fullmatch(prev))))
+
+    # Denying that mere declarations confer immunity from error does not
+    # claim that no component can ever be reliable. Only qualify the
+    # universal cue when insufficiency is explicitly scoped by "лише".
+    _declaration_insufficient = re.compile(
+        r'^\s*жоден\s+(?:із|з)\s+(?:цих\s+)?(?:компонентів|інструментів|учасників|механізмів)'
+        r'\s+не\s+отримує\s+імунітету\s+від\s+помилки\s+лише\s+завдяки\s+'
+        r'(?:проголошеній\s+прихильності\s+до\s+[^,;.!?]+|'
+        r'(?:власній\s+)?декларації\s+[^,;.!?]+)[.!…]?$', re.I)
 
     def _claim_candidates(self, text: str):
         """Yield locally eligible clauses and their own comparison windows.
@@ -658,6 +737,7 @@ class ContextCompletenessChecker:
             'completeness_verdict': 'Н/Д',
             'completeness_note': note,
             'missing_dimensions': [],
+            'scope_advisories': [],
             'is_advisory_only': True,
         }
 

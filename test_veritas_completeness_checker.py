@@ -557,6 +557,108 @@ class ContextScopeAuditTests(unittest.TestCase):
 
 
 
+class ContextSignalRoleTests(unittest.TestCase):
+    def setUp(self):
+        self.checker = ContextCompletenessChecker()
+        self.bg = (" За даними оператора, наведено спостереження за роботою "
+                   "цивільних сервісів. Звіт також описує витрати, бо важливо оцінити "
+                   "доступність послуг для мешканців громади.")
+        self.need = ("Людина завжди потребувала доступу до знань, які перебували "
+                     "за межами її безпосереднього досвіду.")
+        self.criteria = "Ці критерії не вимагають відсутності будь-яких наслідків вибору."
+        self.distinction = ("Вони вимагають розмежування природних наслідків, "
+                            "обґрунтованої відповідальності та карального примусу "
+                            "за сам факт відмови.")
+        self.denies_immunity = ("Жоден із цих компонентів не отримує імунітету від "
+                                "помилки лише завдяки проголошеній прихильності до "
+                                "незалежної верифікації.")
+
+    def result(self, lead):
+        return self.checker.analyze(lead + self.bg)
+
+    def alternative(self, lead):
+        return next((d for d in self.result(lead)['missing_dimensions']
+                     if d['dimension_en'] == 'ALTERNATIVE POSITION'), None)
+
+    def test_generic_epistemic_need_is_scope_advisory_not_missing_dimension(self):
+        r = self.result(self.need)
+        self.assertEqual(r['missing_dimensions'], [])
+        self.assertEqual(r['completeness_score'], 0)
+        self.assertEqual(r['scope_advisories'][0]['claim_excerpt'], self.need)
+        self.assertEqual(r['scope_advisories'][0]['dimension_en'], 'GENERALIZATION SCOPE')
+        self.assertTrue(r['is_advisory_only'])
+
+    def test_scope_role_variants_and_english(self):
+        for phrase in ("Люди завжди потребували доступу до інформації.",
+                       "Людство завжди потребувало доступу до знань.",
+                       "Humans have always needed access to knowledge beyond their direct experience."):
+            with self.subTest(phrase=phrase):
+                r = self.result(phrase)
+                self.assertEqual(len(r['scope_advisories']), 1)
+                self.assertEqual(r['missing_dimensions'], [])
+
+    def test_ordinary_temporal_universal_keeps_alternative(self):
+        for phrase in ("Людина завжди підтримує будь-яку державну політику.",
+                       "Уряд завжди потребував контролю над громадянами.",
+                       "Оператор завжди приховує докази.",
+                       "People always support government policy."):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(self.result(phrase)['scope_advisories'], [])
+                self.assertIsNotNone(self.alternative(phrase))
+
+    def test_scope_does_not_hide_independent_claim(self):
+        actual = "Оператор завжди приховує докази."
+        r = self.result(self.need + " " + actual)
+        self.assertEqual(len(r['scope_advisories']), 1)
+        self.assertEqual(self.alternative(self.need + " " + actual)['claim_excerpt'], actual)
+        self.assertIsNotNone(self.alternative(self.need[:-1] + ", і оператор завжди приховує докази."))
+
+    def test_scope_does_not_fake_a_proof(self):
+        r = self.result(self.need)
+        self.assertIn("не гарантує", r['completeness_note'])
+        self.assertIn("Перевірте", r['scope_advisories'][0]['hint'])
+
+    def test_criterion_antecedent_and_explicit_subject(self):
+        self.assertIsNone(self.alternative(self.criteria + " " + self.distinction))
+        self.assertIsNone(self.alternative("Методологічні критерії вимагають розмежування фактів та оцінок."))
+
+    def test_anaphora_without_criterion_remains_eligible(self):
+        for lead in ("Посадовці не вимагають відсутності наслідків.", "Ці критерії описані. Інша тема."):
+            self.assertIsNotNone(self.alternative(lead + " " + self.distinction))
+
+    def test_real_demand_and_non_epistemic_objects_remain_eligible(self):
+        for phrase in ("Посадовці вимагають розмежування фактів та оцінок.",
+                       "Критерії вимагають відмовитися від критики.",
+                       "Критерії вимагають розмежування людей за походженням.",
+                       "Критерії вимагають розмежування фактів та покарати опонентів."):
+            self.assertIsNotNone(self.alternative(phrase))
+
+    def test_insufficiency_is_not_categorical_outcome(self):
+        self.assertIsNone(self.alternative(self.denies_immunity))
+        self.assertIsNotNone(self.alternative(self.denies_immunity.replace('лише ', '')))
+        self.assertIsNotNone(self.alternative("Жоден із цих компонентів не отримує доступу до доказів."))
+
+    def test_insufficiency_does_not_hide_coordinated_claim(self):
+        self.assertIsNotNone(self.alternative(self.denies_immunity[:-1] +
+                                             ", але оператор завжди приховує докази."))
+
+    def test_combined_roles_report_only_scope(self):
+        r = self.result(" ".join((self.need, self.criteria, self.distinction, self.denies_immunity)))
+        self.assertEqual(r['missing_dimensions'], [])
+        self.assertEqual(len(r['scope_advisories']), 1)
+        self.assertEqual(r['completeness_score'], 0)
+
+    def test_scope_does_not_suppress_source_check(self):
+        text = self.need + " Україна подала матеріали для аудиту адміністративного процесу. " + (
+              "У матеріалі представлено загальну характеристику збірки документів "
+              "і подальших процедур, які будуть предметом окремого дослідження та порівняння.")
+        r = self.checker.analyze(text)
+        self.assertEqual(len(r['scope_advisories']), 1)
+        self.assertIn('SOURCE', [x['dimension_en'] for x in r['missing_dimensions']])
+
+    def test_short_text_schema_stays_consistent(self):
+        self.assertEqual(self.checker.analyze("Короткий текст.")['scope_advisories'], [])
+
 if __name__ == '__main__':
     unittest.main()
 
