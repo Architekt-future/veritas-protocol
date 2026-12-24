@@ -21,6 +21,42 @@ class AlternativePositionTests(unittest.TestCase):
         sentence = "Залізничне сполучення завжди відновлюється повністю."
         self.assertEqual(self.alternative(sentence)['claim_excerpt'], sentence)
 
+    def test_modal_desire_and_attempt_do_not_assert_universal_outcome(self):
+        for verb in ("прагнути", "намагатися"):
+            with self.subTest(verb=verb):
+                self.assertIsNone(self.alternative(
+                    f"Власник може {verb} отримати всі можливості суб'єкта."))
+
+    def test_actual_outcome_or_unqualified_desire_remains_checked(self):
+        for statement in (
+            "Власник отримує всі можливості суб'єкта.",
+            "Власник прагне отримати всі можливості суб'єкта.",
+        ):
+            with self.subTest(statement=statement):
+                self.assertIsNotNone(self.alternative(statement))
+
+    def test_modal_desire_does_not_mask_independent_claim(self):
+        for join in (", але ", ", і ", ". "):
+            self.assertIsNotNone(self.alternative(
+                "Власник може прагнути отримати всі можливості суб'єкта"
+                + join + "оператор завжди приховує докази."))
+
+    def test_nonuniversal_property_requirement_is_not_coercion(self):
+        self.assertIsNone(self.alternative(
+            "Не всі ці властивості вимагають повної юридичної суб'єктності."))
+        self.assertIsNotNone(self.alternative(
+            "Не всі громадяни вимагають відставки."))
+        self.assertIsNotNone(self.alternative(
+            "Не всі ці властивості вимагають повної юридичної суб'єктності, але оператор завжди приховує докази."))
+
+    def test_cessation_of_threat_perception_is_not_threat_assertion(self):
+        self.assertIsNone(self.alternative(
+            "Автономія перестає сприйматися виключно як загроза власному контролю."))
+        self.assertIsNotNone(self.alternative(
+            "Автономія — загроза власному контролю."))
+        self.assertIsNotNone(self.alternative(
+            "Автономія перестає сприйматися як загроза, але оператор завжди приховує докази."))
+
     def test_illustrative_audit_request_is_not_coercion(self):
         self.assertIsNone(self.alternative(
             "Уявімо, що під час пожежі постачальник води перекриває кран. "

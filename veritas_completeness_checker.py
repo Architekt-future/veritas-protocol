@@ -231,9 +231,11 @@ class ContextCompletenessChecker:
         re.I)
     _universal_marker = frozenset({'всі', 'жоден', 'all', 'none'})
     # A universal object of an ability is not a categorical assertion
-    # about an outcome. Anchor narrowly to modal + one verb at the cue.
+    # about an outcome. Anchor to a modal + one verb, allowing only
+    # an explicit desire/attempt infinitive between the modal and that verb.
     _ability_before_object = re.compile(
-        r'\b(?:(?:може|можуть|міг|могли)\s+[^\W\d_]+(?:ти|тися)|'
+        r'\b(?:(?:може|можуть|міг|могли)\s+'
+        r'(?:(?:прагнути|намагатися)\s+)?[^\W\d_]+(?:ти|тися)|'
         r'(?:can|could|may|might)\s+[a-z]+)\s+$', re.I)
     # These are right-context cases: a universal subject can scope a denial
     # of guaranteed entitlement, or a setup directly answered by a contrast.
@@ -528,6 +530,17 @@ class ContextCompletenessChecker:
         # assertion. Preserve the full clause as the displayed excerpt.
         return self._independent_join.split(prefix)[-1]
 
+    # Bounded non-agent necessity: "not all these properties require X"
+    # is not an allegation that actors are demanding compliance. Only the
+    # requirement cue is qualified; unrelated cues remain eligible.
+    _qualified_property_requirement = re.compile(
+        r'^\s*не\s+всі\s+(?:ці\s+)?(?:властивості|характеристики|ознаки|умови)\s+'
+        r'вимагають\s+[^,;.!?]+[.!…]?$', re.I)
+    # A change in the perception of a threat does not assert an actual threat.
+    # Require the local cessation/perception construction at the exact cue.
+    _ceased_threat_perception = re.compile(
+        r'\b(?:перестає|перестають)\s+сприйматися\s+(?:виключно\s+)?як\s+$', re.I)
+
     def _qualified_cue(self, match, clause, sentences, index):
         marker = match.group().lower()
         prev = sentences[index - 1] if index else ''
@@ -565,6 +578,8 @@ class ContextCompletenessChecker:
             or self._contextual_qualification(match, clause, prev, following)
             or self._normative_symmetry(match, clause, sentences, index)
             or self._methodological_scope(match, clause, prev, following)
+            or (marker == 'вимагають' and self._qualified_property_requirement.fullmatch(clause))
+            or (marker == 'загроза' and self._ceased_threat_perception.search(prefix))
             or self._illustrative_audit_request(match, clause, sentences, index)
             or (marker in {'ніколи', 'never'}
                 and self._enumerated_distinction(clause, sentences, index))
