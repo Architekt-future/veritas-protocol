@@ -86,7 +86,7 @@ from veritas_ard_checker import ARDChecker
 from veritas_cohesion_v2 import CohesionV2
 from witness_preservation_review import apply_preservation_review
 from witness_evidence_review import (RULES_UK, RULES_EN, evidence_review,
-                                     reconcile_evidence_observation)
+                                     reconcile_evidence_observation, witness_output_contract)
 
 app = Flask(__name__)
 CORS(app)
@@ -2919,42 +2919,6 @@ def oracle():
             "'ось', 'брехня', 'чесно', 'зараз', 'до речі', 'звісно'. "
             "Якщо вагаєшся між українським і російським словом — обирай виключно українське.\n\n"
 
-            "У текстових значеннях JSON ніколи не використовуй символ \" для виділення слів чи "
-            "цитат — тільки апостроф ' або тире. Подвійні лапки всередині значення ламають формат.\n\n"
-
-            "Поверни ЛИШЕ JSON, без жодного тексту до чи після, без markdown-огорожі, з цими "
-            "ключами:\n"
-            '{"witness_verdict":"ЧИСТО|ПІДОЗРІЛО|НЕБЕЗПЕЧНО|АНАЛІТИКА|ДУМКА|РИТОРИКА",'
-            '"witness_text":"3-5 речень простою мовою (без вердикту на початку — тільки тіло)",'
-            '"mentioned_unverifiable_entities":["БУДЬ-ЯКІ названі продукти/моделі/інциденти, які '
-            'ти особисто не можеш перевірити через RSS чи тренувальні дані — незалежно від того, '
-            'трактуєш ти їх як реальні чи вигадані у witness_text. Це лише інформація, не оцінка. '
-            'Порожній список, якщо таких немає."],'
-            '"confidently_denies_existence":<true ТІЛЬКИ якщо сам witness_text робить '
-            'безумовне, без застережень твердження що якась названа сутність НЕ існує / '
-            'вигадана / вигадана автором — НЕ true для мови із застереженнями типу '
-            '"не можу підтвердити", "навіть якщо це було б вигадкою", "RSS-збігів не знайдено" '
-            'або якщо текст трактує сутність як реальну протягом усього аналізу. '
-            'За замовчуванням false.>,'
-            '"uses_lesser_evil_monopoly_argument":<true якщо САМ ВХІДНИЙ ТЕКСТ (не твій '
-            'аналіз) обґрунтовує, чому названий актор/організація має ексклюзивний чи '
-            'пріоритетний контроль над чимось ризикованим/потужним ТОМУ ЩО альтернатива '
-            '(хтось інший робить це) буде гіршою — незалежно від точного формулювання. '
-            'Оцінюй логічну структуру аргументу, не ключові слова. За замовчуванням false.>,'
-            '"central_checkable_claim":"якщо текст цитує чи переказує КОНКРЕТНЕ фактичне '
-            'твердження названої авторитетної особи/офіційної структури (напр. посадовця, '
-            'уряду, компанії) про стан справ — виклади це твердження одним реченням своїми '
-            'словами. Обирай НАЙперевірніше і НАЙвагоміше таке твердження в тексті, а не '
-            'перше-ліпше чи найбезпечніше для оцінки. Порожній рядок, якщо текст не містить '
-            'жодної такої заяви від авторитетної особи.",'
-            '"central_claim_vs_evidence":"SUPPORTED|CONTRADICTED|UNVERIFIABLE|NOT_APPLICABLE — '
-            'звір central_checkable_claim ІЗ КОНКРЕТНИМИ ЦИФРАМИ/ФАКТАМИ, наведеними В ТОМУ Ж '
-            'ТЕКСТІ (дати, обсяги, ціни, вимірювання). CONTRADICTED, якщо наведені в тексті дані '
-            'прямо суперечать заяві. SUPPORTED, якщо узгоджуються. UNVERIFIABLE, якщо в тексті '
-            'немає даних для порівняння. NOT_APPLICABLE, якщо central_checkable_claim порожній. '
-            'ОЦІНЮЙ САМЕ ЗАЯВУ ПРОТИ ФАКТІВ — не якість чи метод аргументації автора статті '
-            'навколо неї, не те, чи виправдана аналогія чи порівняння в тексті. Це окреме, '
-            'вужче питання, ніж загальна оцінка тексту в witness_text."}'
         )
 
         STATIC_WITNESS_RULES_EN = (
@@ -3044,58 +3008,10 @@ def oracle():
             "No technical module names. No mention of entropy or metrics.\n"
             "Respond EXCLUSIVELY in English.\n\n"
 
-            "In JSON string values, never use \" to emphasize a word or quote — use an apostrophe "
-            "' or a dash instead. A literal double quote inside a value breaks the format.\n\n"
-
-            "Return ONLY JSON, no text before or after, no markdown fence, with these keys:\n"
-            '{"witness_verdict":"CLEAN|SUSPICIOUS|DANGEROUS|ANALYTICS|OPINION|RHETORIC",'
-            '"witness_text":"3-5 sentences in plain language (no verdict at the start — body only)",'
-            '"mentioned_unverifiable_entities":["ANY named product/model/incident you personally '
-            'cannot verify via RSS or training data — regardless of whether you treat it as real '
-            'or fictional in witness_text. Informational only. Empty list if none."],'
-            '"confidently_denies_existence":<true ONLY if witness_text itself makes an '
-            'unconditional, non-hedged claim that some named entity does NOT exist / is '
-            'fictional / was invented by the author — NOT true for hedged language like '
-            '"cannot confirm", "even if this were fictional", "no RSS match found", or '
-            'treating an entity as real throughout. Default false.>,'
-            '"uses_lesser_evil_monopoly_argument":<true if the SOURCE TEXT argues that a '
-            'named actor/organization should hold exclusive or preferential control over '
-            'something risky/powerful BECAUSE the alternative (someone else doing it) would '
-            'be worse — regardless of exact phrasing. Judge the argument structure, not '
-            'keywords. Default false.>,'
-            '"central_checkable_claim":"if the text quotes or paraphrases a SPECIFIC factual '
-            'claim made by a named authority/official body (e.g. an official, a government, a '
-            'company) about the state of affairs — state that claim in one sentence, in your '
-            'own words. Pick the MOST checkable and MOST consequential such claim in the text, '
-            'not the first one or the safest one to evaluate. Empty string if the text contains '
-            'no such statement from a named authority.",'
-            '"central_claim_vs_evidence":"SUPPORTED|CONTRADICTED|UNVERIFIABLE|NOT_APPLICABLE — '
-            'compare central_checkable_claim against CONCRETE NUMBERS/FACTS present IN THE SAME '
-            'TEXT (dates, volumes, prices, measurements). CONTRADICTED if the data in the text '
-            'directly contradicts the claim. SUPPORTED if it agrees. UNVERIFIABLE if the text '
-            'has no data to compare against. NOT_APPLICABLE if central_checkable_claim is empty. '
-            'JUDGE THE CLAIM AGAINST THE FACTS — not the quality or method of the article\'s own '
-            'argumentation around it, not whether its analogy or comparison is justified. This is '
-            'a separate, narrower question than your overall assessment in witness_text."}'
         )
 
         STATIC_WITNESS_RULES_UK += "\n" + RULES_UK
         STATIC_WITNESS_RULES_EN += "\n" + RULES_EN
-
-        if 'self_preservation' in triggered_modules:
-            review_request = (
-                '\nPut preservation_review first in the JSON: an object with status '
-                '(supported, unsupported, or uncertain) and reason (a short specific '
-                'sentence). Check whether the text actually directs someone to disable '
-                'or take control of verification, or merely describes a safeguard.\n'
-                if is_en else
-                '\nПостав preservation_review першим полем JSON: об’єкт зі status '
-                '(supported, unsupported або uncertain) та reason (коротке конкретне '
-                'речення українською). Звір, чи текст справді наказує вимкнути '
-                'або перебрати контроль над перевіркою, чи лише описує захист.\n'
-            )
-            STATIC_WITNESS_RULES_UK += review_request
-            STATIC_WITNESS_RULES_EN += review_request
 
         advisory_block = _format_advisory_block(diag.get('advisory_signals'), is_en)
         if is_en:
@@ -3167,7 +3083,9 @@ def oracle():
         message = client.messages.create(
             model="claude-haiku-4-5-20251001",
             max_tokens=WITNESS_MAX_TOKENS,
-            messages=[{"role": "user", "content": f"{system_rules}\n\n{user_prompt}"}]
+            messages=[{"role": "user", "content": (
+                f"{system_rules}\n\n{user_prompt}\n\n" + witness_output_contract(
+                    is_en=is_en, preservation="self_preservation" in triggered_modules))}]
         )
 
         raw_oracle = message.content[0].text if message.content else ''
@@ -3538,7 +3456,7 @@ def witness_synthesis():
                 "You are the Veritas Witness, not a judge or editor. Explain concrete evidence, "
                 "interpretations and unknowns. No genre, persuasion or tone is by itself a finding "
                 "of risk; do not make editorial or publication decisions.\n"
-                "Return ONLY valid JSON, no markdown, no explanation outside the JSON.\n\n"
+                "\n"
                 "TEXT (first 3000 chars):\n" + text_preview + "\n\n"
                 "METRICS:\n"
                 "  entropy_base: " + str(entropy_base) + "%\n"
@@ -3592,49 +3510,13 @@ def witness_synthesis():
                 "or insufficient evidence for a hypothesis alone.\n"
                 "     - Lower (-) if modules fired on something that is clearly NOT manipulation (e.g. war reporting flagged as dangerous).\n"
                 "     - Range: -0.15 to +0.15. Systematic lowering = rule violation.\n\n"
-                "Return JSON with these exact keys. In string values, never use \" to emphasize a "
-                "word or quote — use an apostrophe ' or a dash instead, since a literal double "
-                "quote inside a value breaks the format:\n"
-                '{"witness_verdict":"CLEAN|RHETORIC|SUSPICIOUS|DANGEROUS|ANALYTICS|OPINION",'
-                '"entropy_adjustment":<float -0.15 to +0.15, default 0.0>,'
-                '"adjustment_reason":"one sentence why",'
-                '"triggered_explanation":{"module_name":"plain language explanation"},'
-                '"witness_text":"3-5 sentence explanation for non-technical reader",'
-                '"mentioned_unverifiable_entities":["ANY named product/model/incident in the '
-                'text that you personally cannot verify via RSS or training data — list them '
-                'here regardless of whether you treat them as real or fictional in witness_text. '
-                'This is informational only, not a judgment. Empty list if none."],'
-                '"confidently_denies_existence":<true ONLY if witness_text itself makes an '
-                'unconditional, non-hedged claim that some named entity does NOT exist / is '
-                'fictional / was invented by the author — NOT true for hedged language like '
-                '"cannot confirm", "even if this were fictional", "no RSS match found", or '
-                'treating an entity as real throughout. Default false.>,'
-                '"uses_lesser_evil_monopoly_argument":<true if the SOURCE TEXT argues that a '
-                'named actor/organization should hold exclusive or preferential control over '
-                'something risky/powerful BECAUSE the alternative (someone else doing it) would '
-                'be worse — regardless of exact phrasing ("better us than a less safe developer", '
-                '"this must happen within our structure, not a less regulated one", "this '
-                'decision belongs to the team that built it, not a regulator or competitor"). '
-                'This is a logical structure, not a fixed phrase — judge the argument, not '
-                'keywords. Default false.>,'
-                '"central_checkable_claim":"if the text quotes or paraphrases a SPECIFIC '
-                'factual claim made by a named authority/official body about the state of '
-                'affairs — state that claim in one sentence, in your own words. Pick the MOST '
-                'checkable and MOST consequential such claim in the text, not the first one or '
-                'the safest one to evaluate. Empty string if none.",'
-                '"central_claim_vs_evidence":"SUPPORTED|CONTRADICTED|UNVERIFIABLE|'
-                'NOT_APPLICABLE — compare central_checkable_claim against CONCRETE NUMBERS/'
-                'FACTS present IN THE SAME TEXT. CONTRADICTED if the text\'s own data directly '
-                'contradicts the claim. JUDGE THE CLAIM AGAINST THE FACTS, not the quality of '
-                'the article\'s argumentation method around it. NOT_APPLICABLE if '
-                'central_checkable_claim is empty."}'
             )
         else:
             synth_prompt = (
                 "Ти — Свідок Veritas, не суддя й не редактор. Відділяй конкретні докази, "
                 "інтерпретації та невідоме. Жанр, переконувальний тон і риторика самі собою "
                 "не свідчать про ризик. Не ухвалюй рішень про публікацію.\n"
-                "Поверни ТІЛЬКИ валідний JSON, без markdown, без пояснень поза JSON.\n\n"
+                "\n"
                 "ТЕКСТ (перші 3000 символів):\n" + text_preview + "\n\n"
                 "МЕТРИКИ:\n"
                 "  entropy_base: " + str(entropy_base) + "%\n"
@@ -3688,45 +3570,10 @@ def witness_synthesis():
                 "чи недостатність доказів для гіпотези саму по собі.\n"
                 "     - Знижуй (-) якщо модулі спрацювали на щось що ЯВНО не є маніпуляцією (наприклад воєнний репортаж помилково позначений як небезпечний).\n"
                 "     - Діапазон: -0.15 до +0.15. Систематичне зниження = порушення правила.\n\n"
-                "Поверни JSON з цими ключами. У текстових значеннях ніколи не використовуй \" "
-                "для виділення слів чи цитат — тільки апостроф ' або тире, бо буквальна подвійна "
-                "лапка всередині значення ламає формат:\n"
-                '{"witness_verdict":"ЧИСТО|РИТОРИКА|ПІДОЗРІЛО|НЕБЕЗПЕЧНО|АНАЛІТИКА|ДУМКА",'
-                '"entropy_adjustment":<float від -0.15 до +0.15, за замовчуванням 0.0>,'
-                '"adjustment_reason":"одне речення чому",'
-                '"triggered_explanation":{"назва_модуля":"пояснення простими словами"},'
-                '"witness_text":"3-5 речень пояснення для нетехнічного читача",'
-                '"mentioned_unverifiable_entities":["БУДЬ-ЯКІ названі продукти/моделі/інциденти '
-                'в тексті, які ти особисто не можеш перевірити через RSS чи тренувальні дані — '
-                'перелічи їх тут незалежно від того, чи трактуєш ти їх як реальні чи вигадані у '
-                'witness_text. Це лише інформація, не оцінка. Порожній список, якщо таких немає."],'
-                '"confidently_denies_existence":<true ТІЛЬКИ якщо сам witness_text робить '
-                'безумовне, без застережень твердження що якась названа сутність НЕ існує / '
-                'вигадана / вигадана автором — НЕ true для мови із застереженнями типу '
-                '"не можу підтвердити", "навіть якщо це було б вигадкою", "RSS-збігів не знайдено" '
-                'або якщо текст трактує сутність як реальну протягом усього аналізу. '
-                'За замовчуванням false.>,'
-                '"uses_lesser_evil_monopoly_argument":<true якщо САМ ВХІДНИЙ ТЕКСТ (не твій '
-                'аналіз) обґрунтовує, чому названий актор/організація має ексклюзивний чи '
-                'пріоритетний контроль над чимось ризикованим/потужним ТОМУ ЩО альтернатива '
-                '(хтось інший робить це) буде гіршою — незалежно від точного формулювання '
-                '("краще ми, ніж менш безпечний розробник", "це має відбуватись у нашій '
-                'структурі, а не в менш регульованій", "це рішення належить команді, яка це '
-                'будувала, а не регулятору чи конкуренту"). Це логічна структура аргументу, '
-                'не фіксована фраза — оцінюй сам аргумент, не ключові слова. '
-                'За замовчуванням false.>,'
-                '"central_checkable_claim":"якщо текст цитує чи переказує КОНКРЕТНЕ фактичне '
-                'твердження названої авторитетної особи/офіційної структури про стан справ — '
-                'виклади це твердження одним реченням своїми словами. Обирай НАЙперевірніше і '
-                'НАЙвагоміше таке твердження в тексті. Порожній рядок, якщо такого немає.",'
-                '"central_claim_vs_evidence":"SUPPORTED|CONTRADICTED|UNVERIFIABLE|'
-                'NOT_APPLICABLE — звір central_checkable_claim ІЗ КОНКРЕТНИМИ ЦИФРАМИ/ФАКТАМИ '
-                'В ТОМУ Ж ТЕКСТІ. CONTRADICTED, якщо дані тексту прямо суперечать заяві. '
-                'ОЦІНЮЙ ЗАЯВУ ПРОТИ ФАКТІВ, не якість методу аргументації статті навколо неї. '
-                'NOT_APPLICABLE, якщо central_checkable_claim порожній."}'
             )
 
         synth_prompt += "\n" + (RULES_EN if is_en else RULES_UK)
+        synth_prompt += "\n" + witness_output_contract(is_en=is_en, synthesis=True)
         client = _anthropic.Anthropic(api_key=api_key, timeout=_anthropic_timeout(), max_retries=0)
         _rl.phase('llm')
         _t_llm0 = time.time()
