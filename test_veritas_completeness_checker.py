@@ -461,6 +461,89 @@ class ContextScopeAuditTests(unittest.TestCase):
         self.assertIsNotNone(self.alt("Причину остаточно встановлено."))
         self.assertIsNotNone(self.alt("Причину остаточно не встановлено, але оператор завжди приховує докази."))
 
+    def test_unestablished_agreeing_participles(self):
+        for text in (
+            "Ціль і причина події остаточно не встановлені.",
+            "Причина події остаточно не встановлена.",
+            "Мотив остаточно не доведений.",
+            "Джерело остаточно не підтверджене.",
+            "Обставини остаточно не з'ясовані.",
+            "Дані остаточно не перевірені.",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(self.alt(text))
+
+    def test_established_or_separate_claim_preserved(self):
+        for text in (
+            "Ціль і причина події остаточно встановлені.",
+            "Причина події остаточно встановлена.",
+            "Мотив остаточно доведений.",
+            "Дані остаточно не перевірені, але оператор завжди приховує докази.",
+            "Ціль остаточно не встановлена. Оператор завжди приховує докази.",
+            "The cause was definitively established.",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNotNone(self.alt(text))
+
+    def test_denial_of_need_to_settle(self):
+        self.assertIsNone(self.alt(
+            "Нам навіть не потрібно остаточно вирішувати питання свідомості."))
+        self.assertIsNone(self.alt(
+            "Не обов'язково остаточно встановлювати причину події."))
+
+    def test_denial_of_need_does_not_mask_definite_claim(self):
+        for text in (
+            "Нам потрібно остаточно вирішувати питання свідомості.",
+            "Нам не потрібно остаточно вирішувати питання, але оператор завжди приховує докази.",
+            "Нам не потрібно остаточно забороняти доступ.",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNotNone(self.alt(text))
+
+    def test_rejected_hypothetical_assertion_is_not_authors_claim(self):
+        self.assertIsNone(self.alt(
+            "Було б надзвичайно зручно завершити роботу твердженням, що невизначеність завжди виправдовує превентивне втручання. "
+            "Але тоді ми щойно створили б методологію виправдання превентивних репресій."))
+
+    def test_tempting_claim_if_endorsed_or_unqualified_remains_checked(self):
+        for text in (
+            "Невизначеність завжди виправдовує превентивне втручання.",
+            "Було б зручно сказати, що невизначеність завжди виправдовує втручання. Саме це і є правильним висновком.",
+            "Було б зручно сказати, що невизначеність завжди виправдовує втручання. Але тоді ми отримали б новий зручний інструмент.",
+            "Було б зручно сказати, що невизначеність завжди виправдовує втручання. Але тоді ми створили б механізм репресій. Оператор завжди приховує докази.",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNotNone(self.alt(text))
+
+    def test_unknown_cause_and_separately_assessed_hazard(self):
+        self.assertIsNone(self.alt(
+            "Ми можемо не знати, чому виникла загроза, і водночас мати достатньо підстав для захисту від неї."))
+        self.assertIsNone(self.alt("Ми можемо не знати, як виникла загроза."))
+
+    def test_unknown_cause_does_not_hide_threat_allegations(self):
+        for text in (
+            "Ми знаємо, чому виникла загроза.",
+            "Ми можемо не знати, чому виникла загроза з боку конкретної держави.",
+            "Ми можемо не знати, чому виникла загроза, але оператор завжди приховує докази.",
+            "Загроза неминуча.",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNotNone(self.alt(text))
+
+    def test_observation_recap_not_categorical_allegation(self):
+        self.assertIsNone(self.alt(
+            "Цей механізм не обов'язково заперечує факти. Об'єкт існував. Загроза існувала. Захисні заходи були необхідні."))
+
+    def test_bare_or_amplified_threat_remains_checked(self):
+        for text in (
+            "Загроза існувала.",
+            "Об'єкт існував. Загроза існувала. Захисні заходи були необхідні.",
+            "Цей механізм не обов'язково заперечує факти. Об'єкт існував. Загроза існувала з боку оператора. Захисні заходи були необхідні.",
+            "Цей механізм не обов'язково заперечує факти. Об'єкт існував. Загроза існувала. Захисні заходи були необхідні. Оператор завжди приховує докази.",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNotNone(self.alt(text))
+
     def test_potential_risk_not_categorical(self):
         self.assertIsNone(self.alt("Спостерігалася потенційна загроза з боку самого гаранта."))
         self.assertIsNone(self.alt("Імунна реакція має згасати, коли зникає загроза."))

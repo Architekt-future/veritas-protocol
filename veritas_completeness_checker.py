@@ -492,9 +492,12 @@ class ContextCompletenessChecker:
         r'(?P<relative>[^,;.!?]+),\s*(?:може|можуть|міг|могли|may|might|could)\s+'
         r'[^,;.!?]{1,140}?\b(?:менш|більш|less|more)\b[^;.!?]{1,140}?'
         r'(?:,\s*)?\b(?:ніж|аніж|than)\b[^;.!?]+[.!…]?$', re.I)
+    # Negated evidentiary predicates appear in both impersonal -но forms
+    # and agreeing participles. Qualify only the adjacent definitiveness cue,
+    # never the corresponding positive assertion or another strong cue.
     _unestablished = re.compile(
-        r'^\s+(?:не\s+(?:встановлено|доведено|підтверджено|з’ясовано|з\x27ясовано|'
-        r'перевірено)|not\s+(?:established|proven|confirmed|verified))\b', re.I)
+        r'^\s+(?:не\s+(?:(?:встановлен|доведен|підтверджен|з[’\x27]ясован|'
+        r'перевірен)(?:о|ий|а|е|і))|not\s+(?:established|proven|confirmed|verified))\b', re.I)
     _insufficient_indicator = re.compile(
         r'^\s+(?:із\s+них|з\s+них|of\s+them)\s+(?:окремо|alone|by\s+itself)\s+'
         r'(?:не\s+(?:встановлює|доводить|підтверджує|означає)|'
@@ -646,6 +649,74 @@ class ContextCompletenessChecker:
                         and self._named_goal.fullmatch(following))
         return False
 
+    # A denial of the need to settle an epistemic question scopes the
+    # adverb, rather than asserting a definitive determination.
+    _no_need_to_settle = re.compile(
+        r'\bне\s+(?:потрібно|обов[’\x27]язково|необхідно)\s+$', re.I)
+    _settle_question = re.compile(
+        r'^\s+(?:вирішувати|розв[’\x27]язувати|встановлювати|визначати|'
+        r'з[’\x27]ясовувати|доводити)\s+'
+        r'(?:питання|причину|причини|намір|походження|мотиви|обставини)\b', re.I)
+
+    # A rejected hypothetical speech act is not the author's assertion.
+    # Require the immediately following irrealis counterargument. A plain
+    # assertion, or a proposed conclusion that is endorsed, remains eligible.
+    _tempting_hypothetical = re.compile(
+        r'^\s*було\s+б\s+(?:(?:надзвичайно|дуже)\s+)?зручно\s+'
+        r'(?:завершити\s+(?:роботу|аналіз|розгляд)\s+твердженням|'
+        r'стверджувати|сказати),\s*що\s+[^,;.!?]*$', re.I)
+    _rejected_hypothetical_result = re.compile(
+        r'^\s*але\s+тоді\s+(?:ми\s+)?(?:щойно\s+)?'
+        r'(?:створили|отримали|відтворили|виправдали|припустили)\s+б\s+'
+        r'[^;.!?]*\b(?:репресі\w*|маніпуляці\w*|помилк\w*|'
+        r'свавілл\w*|підмін\w*)\b', re.I)
+
+    # A single threat cue in a metaknowledge clause concerns an unknown
+    # cause, not a categorical allegation. Limit to the indirect question's
+    # predicate, not a later claim about the threat or an identified actor.
+    _unknown_hazard_cause = re.compile(
+        r'\b(?:можемо|можуть|може|можна)\s+не\s+знати,\s*'
+        r'(?:чому|як)\s+(?:виникла|з[’\x27]явилася|утворилася)\s+$', re.I)
+    _unknown_hazard_tail = re.compile(
+        r'^\s*(?:[.!…]?\s*$|,\s*(?:і|й|а)\s+(?:водночас|при\s+цьому)\b)', re.I)
+
+    # A brief existential statement in a clearly announced sequence of
+    # acknowledged facts is a recap of an observation, not an accusation
+    # about an actor. A bare/exaggerated hazard assertion without that
+    # immediate structure is not qualified. This does not verify the facts.
+    _facts_recap_intro = re.compile(
+        r'\bне\s+обов[’\x27]язково\s+заперечує\s+факти[.!…]?$', re.I)
+    _preceding_existential = re.compile(
+        r'^\s*[^\W\d_]+(?:[’\x27-][^\W\d_]+)*\s+існува(?:в|ла|ло|ли)[.!…]?$', re.I)
+    _hazard_existence = re.compile(
+        r'^\s*загроза\s+існувала[.!…]?$', re.I)
+    _following_response = re.compile(
+        r'^\s*(?:захисні|запобіжні|коригувальні)\s+заходи\s+'
+        r'були\s+(?:необхідні|вжиті|здійснені)[.!…]?$', re.I)
+
+    def _epistemic_or_recap_scope(self, match, clause, sentences, index):
+        marker = match.group().casefold()
+        prefix, after = clause[:match.start()], clause[match.end():]
+        previous = sentences[index - 1] if index else ''
+        previous2 = sentences[index - 2] if index >= 2 else ''
+        following = sentences[index + 1] if index + 1 < len(sentences) else ''
+        if marker == 'остаточно':
+            return bool(self._no_need_to_settle.search(prefix)
+                        and self._settle_question.match(after))
+        if marker in {'завжди', 'ніколи'}:
+            return bool(self._tempting_hypothetical.fullmatch(prefix)
+                        and self._rejected_hypothetical_result.match(following))
+        if marker != 'загроза':
+            return False
+        return bool(
+            (self._unknown_hazard_cause.search(prefix)
+             and self._unknown_hazard_tail.match(after))
+            or (clause == sentences[index]
+                and self._hazard_existence.fullmatch(clause)
+                and self._preceding_existential.fullmatch(previous)
+                and self._facts_recap_intro.search(previous2)
+                and self._following_response.fullmatch(following)))
+
     def _qualified_cue(self, match, clause, sentences, index):
         marker = match.group().lower()
         prev = sentences[index - 1] if index else ''
@@ -664,6 +735,7 @@ class ContextCompletenessChecker:
             or self._direct_negation.search(prefix)
             or self._negated_description.search(prefix)
             or self._in_title(match, clause)
+            or self._epistemic_or_recap_scope(match, clause, sentences, index)
             or (marker in {'остаточно', 'definitively'} and self._unestablished.match(after))
             or (marker == 'категорично' and self._preference.match(after))
             or (marker in {'жоден', 'none'} and self._insufficient_indicator.match(after))
