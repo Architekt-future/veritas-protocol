@@ -555,6 +555,97 @@ class ContextCompletenessChecker:
     _ceased_threat_perception = re.compile(
         r'\b(?:перестає|перестають)\s+сприйматися\s+(?:виключно\s+)?як\s+$', re.I)
 
+
+    # A dated recognition heading is a chronological index, not a stand-alone
+    # threat allegation, when the next sentence actually attributes the same
+    # year's recognition to a report about danger. A date by itself does not
+    # qualify claims; neither does a report from a different year.
+    _dated_recognition = re.compile(
+        r'^\s*(?P<year>(?:19|20)\d{2})\s+рік\s*:\s*'
+        r'загроза\s+(?:вже\s+)?(?:відома|розпізнана|зафіксована)[.!…]?$', re.I)
+    # Both inflected year forms occur in reported chronology (2021 році,
+    # лютому 2017 року); avoid a date anywhere in an unrelated sentence.
+    _dated_hazard_report = re.compile(
+        r'^\s*(?:у|в)\s+(?:[^\W\d_]+\s+)?(?P<year>(?:19|20)\d{2})\s+'
+        r'(?:року|році)\s+(?!не\b)[^,;.!?]+?\s+(?:публічно\s+|офіційно\s+)?'
+        r'(?:повідомлял[аиіо]|повідомил[аиіо]|повідомив|звітувал[аиіо])\s+про\s+'
+        r'(?:небезпечн\w*|загроз\w*|ризик\w*)\b', re.I)
+
+    # A class-level observation does not identify a particular actor or
+    # assert persistence of a particular instance. Only qualify this bounded
+    # inference when adjacent prose states documented cross-environment
+    # evidence AND explicitly disclaims the stronger continuity inference.
+    _class_level_reach = re.compile(
+        r'^\s*(?:проте|однак|але)\s+(?:це\s+)?(?:доводить|підтверджує),\s+що\s+'
+        r'загроза\s+(?:відповідного|цього|такого)\s+типу\s+не\s+'
+        r'обмежувалася\s+(?:початковим|первинним)\s+(?:цифровим\s+)?'
+        r'середовищем[.!…]?$', re.I)
+    _disclaimed_continuity = re.compile(
+        r'^\s*це\s+не\s+(?:доводить|підтверджує),\s+що\s+'
+        r'(?:конкретні|ті\s+самі)\s+(?:організатори|учасники|особи)\b'
+        r'[^,;.!?]*\b(?:перемістилися|перейшли)\s+до\s+[^,;.!?]+[.!…]?$', re.I)
+    _documented_cross_environment = re.compile(
+        r'\b(?:документально\s+зафіксовані|документовані|документально\s+підтверджені)'
+        r'\s+(?:підстави|випадки|свідчення|дані)\b[^;.!?]*'
+        r'\b(?:міжплатформн\w*|різних\s+(?:платформах|середовищах))\b', re.I)
+
+    # Methodological requirements about the status of explicitly introduced
+    # scenarios or indicators are not descriptions of every outcome. Require
+    # the complete local normative proposition and its antecedent.
+    _scenario_proof_requirement = re.compile(
+        r'^\s*жоден\s+(?:із|з)\s+цих\s+сценаріїв\s+не\s+повинен\s+'
+        r'вважатися\s+доведеним\s+наперед[.!…]?$', re.I)
+    _condition_outcome = re.compile(r'^\s*якщо\s+[^,;.!?]+(?:,\s*[^,;.!?]+)*,\s*[^;.!?]+[.!…]?$', re.I)
+    _indicator_goal_requirement = re.compile(
+        r'^\s*(?:(?:але|проте|однак)\s+)?жоден\s+(?:із|з)\s+цих\s+'
+        r'(?:показників|індикаторів)\s+не\s+повинен\s+'
+        r'отримувати\s+статус\s+кінцевої\s+мети[.!…]?$', re.I)
+    _described_indicator = re.compile(
+        r'^\s*(?:кількість|частка|частота|рівень|обсяг|показник)\s+[^,;.!?]+?\s+'
+        r'може\s+(?:бути\s+(?:важливим\s+)?(?:операційним\s+)?'
+        r'(?:показником|індикатором)|характеризувати\s+[^,;.!?]+|'
+        r'відображати\s+[^,;.!?]+)[.!…]?$', re.I)
+    _named_goal = re.compile(
+        r'^\s*кінцевою\s+метою\s+є\s+[^,;.!?]+[.!…]?$', re.I)
+
+    def _bounded_recognition_or_method(self, match, clause, sentences, index):
+        marker = match.group().casefold()
+        prev = sentences[index - 1] if index else ''
+        prev2 = sentences[index - 2] if index >= 2 else ''
+        following = sentences[index + 1] if index + 1 < len(sentences) else ''
+        # Scope the qualification to an individual strong cue in a complete
+        # sentence. It cannot consume a coordinated accusation or follow a
+        # separately flagged semicolon/contrast segment.
+        if clause != sentences[index]:
+            return False
+        if marker == 'загроза':
+            heading = self._dated_recognition.fullmatch(clause)
+            report = self._dated_hazard_report.match(following)
+            if heading and report and heading['year'] == report['year']:
+                # A negated or questioned report is not corroborating context.
+                if (not re.search(r'\b(?:не|нібито|можливо|ймовірно)\b',
+                                  following[:report.end()], re.I)
+                        and not following.endswith('?')):
+                    return True
+            return bool(self._class_level_reach.fullmatch(clause)
+                        and self._disclaimed_continuity.fullmatch(prev)
+                        and self._documented_cross_environment.search(prev2)
+                        and not re.search(r'\b(?:не|нібито|можливо|ймовірно)\b',
+                                          prev2, re.I)
+                        and not prev2.endswith('?'))
+        if marker != 'жоден':
+            return False
+        if self._scenario_proof_requirement.fullmatch(clause):
+            return bool(self._condition_outcome.fullmatch(prev2)
+                        and self._condition_outcome.fullmatch(prev)
+                        and prev2.casefold() != prev.casefold())
+        if self._indicator_goal_requirement.fullmatch(clause):
+            return bool(self._described_indicator.fullmatch(prev2)
+                        and self._described_indicator.fullmatch(prev)
+                        and prev2.casefold() != prev.casefold()
+                        and self._named_goal.fullmatch(following))
+        return False
+
     def _qualified_cue(self, match, clause, sentences, index):
         marker = match.group().lower()
         prev = sentences[index - 1] if index else ''
@@ -593,6 +684,7 @@ class ContextCompletenessChecker:
             or self._normative_symmetry(match, clause, sentences, index)
             or self._methodological_scope(match, clause, prev, following)
             or self._criterion_distinction(match, clause, prev)
+            or self._bounded_recognition_or_method(match, clause, sentences, index)
             or (marker == 'жоден' and self._declaration_insufficient.fullmatch(clause))
             or (marker == 'вимагають' and self._qualified_property_requirement.fullmatch(clause))
             or (marker == 'загроза' and self._ceased_threat_perception.search(prefix))
