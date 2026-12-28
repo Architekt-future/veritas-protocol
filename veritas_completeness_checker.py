@@ -243,6 +243,31 @@ class ContextCompletenessChecker:
         r'це\s+не\s+(?:привід|підстава))\s+[^\W\d_]+(?:ти|тися)|'
         r'(?:do\s+not|don[’\x27]t|does\s+not|doesn[’\x27]t)\s+propose\s+to\s+[a-z]+)\s+$',
         re.I)
+    # A universal object of a document's explicitly negated coverage duty
+    # does not assert universal coverage. Limit the subject to documents and
+    # the infinitive to the description/coverage of their contents.
+    _negated_document_coverage = re.compile(
+        r'^\s*(?:[^\W\d_]+\s+){0,2}(?:декларація|заява|доповідь|звіт|документ|комюніке)\s+'
+        r'не\s+(?:(?:був|була)\s+зобов[\x27’ʼ]язан(?:ий|а)|'
+        r'зобов[\x27’ʼ]язан(?:ий|а)(?:\s+(?:був|була))?)\s+'
+        r'(?:охоплювати|розглядати|згадувати|описувати|перелічувати)\s+$', re.I)
+
+    # A declared threat used as a justification is a description of a claim's
+    # rhetorical role, not the author's assertion that the threat is real.
+    # Require both attribution and immediate justification syntax.
+    _declared_threat_before = re.compile(r'\b(?:заявлена|декларована)\s+$', re.I)
+    _declared_threat_after = re.compile(
+        r'^\s+використову(?:ється|ються)\s+'
+        r'(?:для\s+обґрунтування|в\s+обґрунтуванні|як\s+обґрунтування)\b', re.I)
+
+    # Negation of the author's act of reaching a definitive judgment must
+    # attach to that act, not to independent categorical cues in the clause.
+    _negated_final_judgment_before = re.compile(
+        r'\bне\s+(?:встановлюємо|встановлюю|встановлює|встановлюють|'
+        r'визначаємо|визначаю|визначає|визначають)\s+$', re.I)
+    _negated_final_judgment_after = re.compile(
+        r'^\s+(?:винних|відповідальних|причину|причини|мотиви)\b', re.I)
+
     _universal_marker = frozenset({'всі', 'жоден', 'all', 'none'})
     # A universal object of an ability is not a categorical assertion
     # about an outcome. Anchor to a modal + one verb, allowing only
@@ -778,6 +803,11 @@ class ContextCompletenessChecker:
             or self._in_title(match, clause)
             or self._epistemic_or_recap_scope(match, clause, sentences, index)
             or self._rejected_goal_scope(match, clause, sentences, index)
+            or (marker == 'всі' and self._negated_document_coverage.fullmatch(prefix))
+            or (marker == 'загроза' and self._declared_threat_before.search(prefix)
+                and self._declared_threat_after.match(after))
+            or (marker == 'остаточно' and self._negated_final_judgment_before.search(prefix)
+                and self._negated_final_judgment_after.match(after))
             or (marker in {'остаточно', 'definitively'} and self._unestablished.match(after))
             or (marker == 'категорично' and self._preference.match(after))
             or (marker in {'жоден', 'none'} and self._insufficient_indicator.match(after))
