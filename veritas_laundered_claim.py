@@ -60,10 +60,6 @@ class LaunderedClaimDetector:
         'північна корея', 'китайський мзс', 'режим асада',
         # Недержавні актори
         'хамас', 'хезболла', 'талібан', 'іділ', 'вагнер',
-        # Корпоративні зацікавлені сторони
-        'представник компанії', 'прес-служба компанії',
-        'речник', 'представник сторони', 'виробник заявив',
-        'прес-служба', 'прес-секретар',
     ]
     CONFLICT_SOURCES_EN = [
         # Russian state actors
@@ -76,11 +72,73 @@ class LaunderedClaimDetector:
         'syrian government', 'venezuelan government',
         # Non-state conflict actors
         'hamas', 'hezbollah', 'taliban', 'isis', 'wagner group',
-        # Corporate interested parties
-        'company spokesperson', 'press office', 'spokesman', 'spokeswoman',
-        'the manufacturer said', 'the developer said',
-        'a company representative',
     ]
+
+    # Generic job titles describe a role, not the identity or interest of
+    # a source. They must never join the known-party list by word match.
+    # A local attribution can establish a concrete interest, e.g. a
+    # manufacturer speaking about the safety of its own product. The
+    # existing symmetric named-entity route remains independent of this
+    # scoped fallback.
+    _ROLE_UK = re.compile(
+        r'\b(?:речник\w*|речниц\w*|прес[- ](?:служб|секретар)\w*|'
+        r'представник\w*|виробник\w*|розробник\w*)\b', re.I)
+    _ROLE_EN = re.compile(
+        r'\b(?:spokesperson|spokesman|spokeswoman|press office|press secretary|'
+        r'representative|manufacturer|developer)\b', re.I)
+    _ROLE_VERB_UK = re.compile(
+        r'\b(?:заяв(?:ив|ила|или|ляє|ляють)|сказа(?:в|ла|ли)|'
+        r'повідом(?:ив|ила|или|ляє|ляють)|стверджу(?:є|ють|вав|вала)|'
+        r'запевн(?:ив|ила|или|яє|яють)|наголос(?:ив|ила|или)|'
+        r'запереч(?:ив|ила|или|ує|ують)|відкин(?:ув|ула|ули)|'
+        r'спросту(?:вав|вала|вали|є|ють))\b', re.I)
+    _ROLE_VERB_EN = re.compile(
+        r'\b(?:said|stated|claimed|reported|asserted|assured|insisted|'
+        r'denied|denies|rejected|rejects|refuted|refutes)\b', re.I)
+    _ROLE_BOUNDARY = re.compile(r'[;!?]|,\s*(?:але|проте|однак|а|but|however|and)\b', re.I)
+    _PRODUCER_UK = re.compile(r'\b(?:виробник\w*|розробник\w*)\b', re.I)
+    _PRODUCER_EN = re.compile(r'\b(?:manufacturer|developer)\b', re.I)
+    _PRODUCT_OWNER_EN = re.compile(
+        r"\b([A-Z][a-zA-Z0-9-]*)['’]s\s+(?:product|drug|vaccine|device)\b")
+    _PRODUCT_OWNER_UK = re.compile(
+        r'\b(?:продукт\w*|препарат\w*|виріб)\s+([A-Z][a-zA-Z0-9-]*)\b')
+    _OWN_PRODUCT_UK = re.compile(
+        r'\b(?:наш\w*|св[іо]\w*|його|її|їхн\w*)\s+'
+        r'(?:продукт\w*|препарат\w*|виріб|вироб\w*|ліки|дослідженн\w*)\b', re.I)
+    _OWN_PRODUCT_EN = re.compile(
+        r'\b(?:our|its|their)\s+(?:product|drug|vaccine|treatment|device|research|data)\b', re.I)
+    _PRODUCT_ASSURANCE_UK = re.compile(
+        r'\b(?:безпечн\w*|ефективн\w*|не\s+має\s+(?:ризик\w*|побічн\w*)|'
+        r'відсутн\w*\s+(?:ризик\w*|побічн\w*)|'
+        r'відповіда\w*\s+(?:всім|усім)\s+(?:вимог\w*|стандарт\w*))\b', re.I)
+    _PRODUCT_ASSURANCE_EN = re.compile(
+        r'\b(?:safe|effective|proven|no\s+(?:side effects|risks|dangers)|'
+        r'(?:meets|exceeds)\s+all\s+(?:safety|regulatory|quality)\s+standards)\b', re.I)
+    _PRODUCT_TOPIC_UK = re.compile(r'\b(?:продукт\w*|препарат\w*|виріб|вироб\w*|ліки|дослідженн\w*)\b', re.I)
+    _PRODUCT_TOPIC_EN = re.compile(r'\b(?:product|drug|vaccine|treatment|device|research|data)\b', re.I)
+    _OTHER_PRODUCT_UK = re.compile(
+        r'\b(?:продукт\w*|препарат\w*)\s+(?:іншої\s+компанії|конкурент\w*)\b|'
+        r'\b(?:іншої\s+компанії|конкурент\w*)\s+(?:продукт\w*|препарат\w*)\b', re.I)
+    _OTHER_PRODUCT_EN = re.compile(
+        r"\b(?:another company|a competitor|the competitor|competitor)['’]s\s+"
+        r"(?:product|drug|vaccine|device)\b", re.I)
+    # A lowercase institutional description can be a concrete party
+    # when the immediately preceding account accuses that very actor.
+    # Do not infer identity merely from 'the government spokesman'.
+    _AFFILIATION_UK = {
+        'уряду': 'уряд', 'влади': 'влада', 'міністерства': 'міністерство',
+        'компанії': 'компанія', 'фірми': 'фірма'
+    }
+    _INFLECTED_KNOWN_UK = {
+        'кремля': 'кремль', 'кремлю': 'кремль', 'кремлем': 'кремль',
+        'путіна': 'путін', 'путіну': 'путін', 'пєскова': 'пєсков'
+    }
+    _EXPLICIT_DENIAL_UK = re.compile(
+        r'^(?:запереч\w*|відкин\w*|спросту\w*)\s+(?:(?:свою|власну|свої|власні)\s+)?'
+        r'(?:причетність|провину|відповідальність|звинувачення)\b', re.I)
+    _EXPLICIT_DENIAL_EN = re.compile(
+        r'^(?:denied|denies|rejected|rejects|refuted|refutes)\s+'
+        r'(?:(?:the|its|their|own|our)\s+)*(?:involvement|responsibility|allegations|accusations)\b', re.I)
 
     # ── СИМЕТРИЧНА ЕВРИСТИКА: сутність причетна/звинувачена + сама цитується ─
     # Дієслова/конструкції, що роблять названу поруч сутність суб'єктом
@@ -216,6 +274,102 @@ class LaunderedClaimDetector:
 
 
 
+    def _find_scoped_role_sources(self, text: str, lang: str) -> list:
+        """A generic role contributes only with a bounded speech attribution
+        and explicit evidence of self-interest in that attribution.
+
+        Corporate insiders asserting product safety and named sources
+        denying their own involvement remain eligible. A role and a claim
+        in separate sentences/contrast clauses cannot combine. For unnamed
+        corporate actors use the concrete producer/company relation, not
+        an unqualified job title such as "речник".
+        """
+        is_uk = lang == 'uk'
+        role_re = self._ROLE_UK if is_uk else self._ROLE_EN
+        verb_re = self._ROLE_VERB_UK if is_uk else self._ROLE_VERB_EN
+        producer_re = self._PRODUCER_UK if is_uk else self._PRODUCER_EN
+        owner_re = self._PRODUCT_OWNER_UK if is_uk else self._PRODUCT_OWNER_EN
+        own_product = self._OWN_PRODUCT_UK if is_uk else self._OWN_PRODUCT_EN
+        product = self._PRODUCT_TOPIC_UK if is_uk else self._PRODUCT_TOPIC_EN
+        assurance = self._PRODUCT_ASSURANCE_UK if is_uk else self._PRODUCT_ASSURANCE_EN
+        denial = self._EXPLICIT_DENIAL_UK if is_uk else self._EXPLICIT_DENIAL_EN
+        other_product = self._OTHER_PRODUCT_UK if is_uk else self._OTHER_PRODUCT_EN
+        known = self._src_uk if is_uk else self._src_en
+        accusation = self.ACCUSATION_OR_DENIAL_UK if is_uk else self.ACCUSATION_OR_DENIAL_EN
+        entity_re = self._ENTITY_NEAR_UK if is_uk else self._ENTITY_NEAR_EN
+        parties = set()
+        sentences = re.split(r'(?<=[.!?…])\s+|\n+', text)
+        for i, sentence in enumerate(sentences):
+            for role in role_re.finditer(sentence):
+                # Stop at an independent clause, not just at a distant
+                # attribution marker elsewhere in the paragraph.
+                verb = verb_re.search(sentence, role.end(), min(len(sentence), role.end() + 85))
+                if not verb:
+                    continue
+                gap = sentence[role.end():verb.start()]
+                if self._ROLE_BOUNDARY.search(gap) or role_re.search(gap):
+                    continue
+                claim = self._ROLE_BOUNDARY.split(sentence[verb.start():], maxsplit=1)[0]
+                prefix = sentence[:role.start()]
+                # Only a name next to the role, not a random entity from
+                # the quoted statement, can identify whose role this is.
+                names = [m.group().lower() for m in entity_re.finditer(gap)]
+                if not names:
+                    adjacent_names = [m.group().lower() for m in entity_re.finditer(prefix)
+                                      if not prefix[m.end():].strip()]
+                    names = adjacent_names[-1:]
+                name = self._strip_generic_leading_words(names[0], lang) if names else ''
+                # Preserve a directly attributed known affiliation even if
+                # its grammatical case differs from the lexicon form.
+                if is_uk:
+                    name = self._INFLECTED_KNOWN_UK.get(name, name)
+                if name in known:
+                    parties.add(name)
+                    continue
+                # Lowercase, definite institutional affiliation plus the
+                # directly preceding accusation of that party and denial.
+                if not name and is_uk and denial.match(claim):
+                    aff = self._AFFILIATION_UK.get(gap.strip().casefold())
+                    prior = sentences[i - 1].casefold() if i else ''
+                    if (aff and re.search(r'\b' + re.escape(aff[:-1]) + r'\w*\b', prior)
+                            and any(re.search(pat, prior) for pat in accusation)):
+                        parties.add(aff)
+                        continue
+                # A bare generic title followed by an accusation concerning
+                # another actor is not evidence that the speaker is accused.
+                # A named source's directly attributed denial is different.
+                denial_match = denial.match(claim)
+                if name and denial_match:
+                    prior = sentences[i - 1].casefold() if i else ''
+                    own_denial = bool(re.search(
+                        r'\b(?:свою|власну|свої|власні|its|their|own|our)\b',
+                        denial_match.group(), re.I))
+                    prior_accused = bool(re.search(
+                        r'\b' + re.escape(self._normalize_entity(name)) + r'\w*\b', prior)
+                        and any(re.search(pat, prior) for pat in accusation))
+                    rest = claim[denial_match.end():]
+                    # Require an attributed denial of own involvement, not
+                    # an immediately named third-party's involvement.
+                    third_party = re.match(
+                        r'^\s*(?:(?:of|by)\s+)?([A-ZА-ЯІЇЄ][^\W\d_]+)\b', rest)
+                    if ((own_denial or prior_accused)
+                            and (not third_party or third_party.group(1).casefold() == name)):
+                        parties.add(name)
+                        continue
+                # A manufacturer's attribution establishes a producer-
+                # product relation absent another owner. A spokesperson's
+                # affiliation alone does not; explicit own-product wording
+                # must connect that specific entity to the assurance.
+                producer = bool(producer_re.fullmatch(role.group()))
+                self_claim = bool(name and own_product.search(claim))
+                other_owner = any(m.group(1).casefold() != name for m in owner_re.finditer(claim))
+                if ((producer or self_claim) and product.search(claim)
+                        and assurance.search(claim) and not other_product.search(claim)
+                        and not other_owner):
+                    parties.add(name or ('виробник/компанія (власний продукт)' if is_uk
+                                         else 'manufacturer/company (own product)'))
+        return sorted(parties)
+
     # Маркери що перетворюють думку на факт (відсутність яких = проблема)
     ATTRIBUTION_MARKERS_UK = [
         'на думку', 'за словами', 'за твердженням', 'як заявив',
@@ -334,7 +488,8 @@ class LaunderedClaimDetector:
         known_sources = self._src_uk if lang == 'uk' else self._src_en
         found_known = [s for s in known_sources if re.search(r'\b' + re.escape(s) + r'\b', text_lower)]
         found_heuristic = self._find_self_interested_entities(text, text_lower, lang)
-        found_sources = sorted(set(found_known) | set(found_heuristic))
+        found_scoped_roles = self._find_scoped_role_sources(text, lang)
+        found_sources = sorted(set(found_known) | set(found_heuristic) | set(found_scoped_roles))
         if found_sources:
             signals.append(f'Джерело — сторона конфлікту: {", ".join(found_sources[:2])}')
             score += 0.15

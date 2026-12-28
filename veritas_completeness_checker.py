@@ -717,6 +717,47 @@ class ContextCompletenessChecker:
                 and self._facts_recap_intro.search(previous2)
                 and self._following_response.fullmatch(following)))
 
+    # A rejected design goal describes an unwanted capability, not a
+    # claim that an existing system exhibits that capability universally.
+    # Scope only the temporal cue in its relative clause and require an
+    # explicit first-person goal before any contiguous elliptical continuations.
+    _rejected_design_relative = (
+        r'не\s+(?:побудувати|будувати|створити|створювати|розробити|розробляти)\s+'
+        r'(?:ші|систему|модель|агента|інструмент|механізм|протокол|асамбляж)\s*,\s*'
+        r'(?:який|яка|яке|які)\s+(?P<cue>завжди|ніколи)\s+'
+        r'(?P<tail>[^,;:.!?…]{1,140})[.!…]?$')
+    _rejected_goal_anchor = re.compile(
+        r'^\s*(?:наша|моя)\s+мета\s*[—–:-]\s*' + _rejected_design_relative, re.I)
+    _rejected_goal_continuation = re.compile(
+        r'^\s*(?:і\s+навіть\s+|і\s+|й\s+|також\s+)?' + _rejected_design_relative, re.I)
+    _goal_coordination = re.compile(
+        r'\b(?:і|й|та|а|але|проте|однак|натомість|або|чи|бо|оскільки|що)\b', re.I)
+
+    def _rejected_goal_shape(self, pattern, clause):
+        shape = pattern.fullmatch(clause)
+        if shape and not self._goal_coordination.search(shape['tail']):
+            return shape
+        return None
+
+    def _rejected_goal_scope(self, match, clause, sentences, index):
+        if match.group().casefold() not in {'завжди', 'ніколи'}:
+            return False
+        shape = self._rejected_goal_shape(self._rejected_goal_anchor, clause)
+        if shape and shape.span('cue') == match.span():
+            return True
+        shape = self._rejected_goal_shape(self._rejected_goal_continuation, clause)
+        if (clause != sentences[index] or not shape
+                or shape.span('cue') != match.span()):
+            return False
+        # A nearby goal alone is not enough: any intervening unrelated
+        # sentence ends the scope. Bound the backward scan.
+        for previous in reversed(sentences[max(0, index - 4):index]):
+            if self._rejected_goal_shape(self._rejected_goal_anchor, previous):
+                return True
+            if not self._rejected_goal_shape(self._rejected_goal_continuation, previous):
+                break
+        return False
+
     def _qualified_cue(self, match, clause, sentences, index):
         marker = match.group().lower()
         prev = sentences[index - 1] if index else ''
@@ -736,6 +777,7 @@ class ContextCompletenessChecker:
             or self._negated_description.search(prefix)
             or self._in_title(match, clause)
             or self._epistemic_or_recap_scope(match, clause, sentences, index)
+            or self._rejected_goal_scope(match, clause, sentences, index)
             or (marker in {'остаточно', 'definitively'} and self._unestablished.match(after))
             or (marker == 'категорично' and self._preference.match(after))
             or (marker in {'жоден', 'none'} and self._insufficient_indicator.match(after))
