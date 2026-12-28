@@ -21,7 +21,12 @@ RULES_UK = (
     "зв'язку доречна незалежно від кількості спрацювань; наведи точну підставу.\n"
     "Узгоджуй підсумок із цими трьома оцінками. "
     "SUFFICIENT означає достатність матеріалу для саме цього висновку, "
-    "не незалежну верифікацію факту.\n"
+    "не незалежну верифікацію факту. Для SUFFICIENT обери один атомарний факт "
+    "у формулюванні самого тексту: claim і source_excerpt — одне й те саме "
+    "повне коротке речення (до 20 слів). Не склеюй події, дати, акторів чи "
+    "причинні зв’язки; зберігай атрибуцію, заперечення й застереження. "
+    "Якщо такого речення немає або його контекст суперечить висновку, "
+    "обирай PARTIAL, INSUFFICIENT або UNKNOWN.\n"
 )
 RULES_EN = (
     "SHARED EVIDENCE RULE: distinguish (1) the presence of specific reports "
@@ -38,7 +43,12 @@ RULES_EN = (
     "is legitimate regardless of detector counts; identify its evidence.\n"
     "Align the observation with those three assessments. "
     "SUFFICIENT means sufficient supplied material for this particular "
-    "conclusion, not independent fact verification.\n"
+    "conclusion, not independent fact verification. For SUFFICIENT select one "
+    "atomic fact in the text’s own wording: claim and source_excerpt must be the "
+    "same complete short sentence (<=20 words). Do not combine events, dates, "
+    "actors or causal relations; retain attribution, negation and qualifications. "
+    "If no such sentence fits or its context contradicts the conclusion, choose "
+    "PARTIAL, INSUFFICIENT or UNKNOWN.\n"
 )
 
 
@@ -75,9 +85,10 @@ def witness_output_contract(*, is_en: bool, synthesis: bool = False,
             "Compare that claim with concrete facts/numbers in the SAME text, not the author's "
             'argumentation: direct contradiction=CONTRADICTED, agreement=SUPPORTED, no comparison '
             'data=UNVERIFIABLE, empty claim=NOT_APPLICABLE.',
-            'evidence_review: object with these exact keys: claim (one specific conclusion '
-            '<=20 words or ""), source_presence (PRESENT|NOT_IDENTIFIED|UNKNOWN), '
-            'source_excerpt (short VERBATIM excerpt <=25 words or ""), external_verification '
+            'evidence_review: object with these exact keys: claim (one atomic factual proposition '
+            '<=20 words or ""; for SUFFICIENT copy the complete sentence verbatim), '
+            'source_presence (PRESENT|NOT_IDENTIFIED|UNKNOWN), '
+            'source_excerpt (short VERBATIM local excerpt <=25 words or ""; for SUFFICIENT same sentence as claim), external_verification '
             '(NOT_CHECKED|UNCONFIRMED|CONSISTENT_WITH_SUPPLIED_MATERIAL), support '
             '(SUFFICIENT|PARTIAL|INSUFFICIENT|UNKNOWN|NOT_APPLICABLE).',
         ]
@@ -128,9 +139,10 @@ def witness_output_contract(*, is_en: bool, synthesis: bool = False,
         'Звір цю заяву з конкретними фактами/цифрами В ТОМУ Ж ТЕКСТІ, не методом '
         'аргументації автора: пряма суперечність=CONTRADICTED, узгодження=SUPPORTED, '
         'немає даних порівняння=UNVERIFIABLE, порожня заява=NOT_APPLICABLE.',
-        'evidence_review: об’єкт із точними ключами: claim (один конкретний висновок '
-        '<=20 слів або ""), source_presence (PRESENT|NOT_IDENTIFIED|UNKNOWN), '
-        'source_excerpt (коротка ДОСЛІВНА цитата <=25 слів або ""), external_verification '
+        'evidence_review: об’єкт із точними ключами: claim (один атомарний фактичний висновок '
+        '<=20 слів або ""; для SUFFICIENT копіюй повне речення дослівно), '
+        'source_presence (PRESENT|NOT_IDENTIFIED|UNKNOWN), '
+        'source_excerpt (коротка ДОСЛІВНА локальна цитата <=25 слів або ""; для SUFFICIENT те саме речення, що claim), external_verification '
         '(NOT_CHECKED|UNCONFIRMED|CONSISTENT_WITH_SUPPLIED_MATERIAL), support '
         '(SUFFICIENT|PARTIAL|INSUFFICIENT|UNKNOWN|NOT_APPLICABLE).',
     ]
@@ -186,28 +198,72 @@ _SOURCE_CUE = re.compile(
 def normalize(text):
     return ' '.join(text.split())
 
+# A deliberately conservative textual check: the quoted sentence must be a
+# whole sentence, not a clause cut out of attribution/negation, and not a
+# composite of multiple sentences or semicolon-separated propositions. This
+# is NOT a semantic entailment engine: one short sentence may still be complex.
+_SENTENCE_END = re.compile(r'[.!?][»”"\')]*\s+')
+
+
+def _whole_sentence(excerpt, text):
+    if ';' in excerpt or '?' in excerpt or _SENTENCE_END.search(excerpt):
+        return False
+    if not re.search(r'[.!][»”"\')]*$', excerpt):
+        return False
+    for hit in re.finditer(re.escape(excerpt), text):
+        before, after = text[:hit.start()], text[hit.end():]
+        if (not before or re.search(r'[.!?][»”"\')]*\s+$', before)) and (
+                not after or after[0].isspace()):
+            return True
+    return False
+
+
 def evidence_review(review, reviewed_text, *, complete):
-    """Report only validated textual excerpt presence; never certify truth."""
+    """Validate text anchoring, never external truth or general entailment."""
     data = review if isinstance(review, dict) else {}
     clean = lambda k, allowed: data.get(k) if isinstance(data.get(k), str) and data[k] in allowed else 'UNKNOWN'
-    claim = data.get('claim') if isinstance(data.get('claim'), str) else ''
-    excerpt = data.get('source_excerpt') if isinstance(data.get('source_excerpt'), str) else ''
-    excerpt = normalize(excerpt)[:300]
-    exact = bool(excerpt and len(excerpt) >= 8 and excerpt in normalize(reviewed_text))
-    cue_match = _SOURCE_CUE.search(reviewed_text)
-    cue = normalize(cue_match.group())[:120] if cue_match else ''
+    claim = normalize(data['claim']) if isinstance(data.get('claim'), str) else ''
+    excerpt = normalize(data['source_excerpt']) if isinstance(data.get('source_excerpt'), str) else ''
+    text = normalize(reviewed_text)
+    exact = bool(8 <= len(excerpt) <= 300 and len(excerpt.split()) <= 25 and excerpt in text)
+    # The first document-wide cue is useful ONLY to challenge an unqualified
+    # claim that no source exists anywhere. It must not be attached to a
+    # distinct claim on the other side of a long article.
+    document_match = _SOURCE_CUE.search(reviewed_text)
+    document_cue = normalize(document_match.group())[:120] if document_match else ''
     presence = clean('source_presence', {'PRESENT', 'NOT_IDENTIFIED', 'UNKNOWN'})
     if presence == 'PRESENT' and not exact:
         presence = 'UNKNOWN'
     if presence == 'NOT_IDENTIFIED' and not complete:
         presence = 'UNKNOWN'
+    reported_support = clean('support', {'SUFFICIENT','PARTIAL','INSUFFICIENT','UNKNOWN','NOT_APPLICABLE'})
+    support = reported_support
+    # Authoritative-looking dates/nouns in different parts of a document do
+    # not jointly entail a model paraphrase. For the strongest support label
+    # insist on one short complete sentence copied unchanged into both fields.
+    # No automatic upgrade; weaker/negative/non-applicable assessments remain.
+    anchored = (presence == 'PRESENT' and exact and claim == excerpt
+                and len(claim.split()) <= 20 and _whole_sentence(excerpt, text))
+    if support == 'SUFFICIENT' and not anchored:
+        support = 'UNKNOWN'
+    # Preserve the outlet marker in a model-selected exact excerpt even for a
+    # PARTIAL assessment, but label it as excerpt-only unless the claim is
+    # literally anchored. This avoids passing a quote about one claim off as
+    # the source of a different claim.
+    excerpt_match = _SOURCE_CUE.search(excerpt) if exact else None
+    excerpt_cue = normalize(excerpt_match.group())[:120] if excerpt_match else ''
+    cue = excerpt_cue if anchored else ''
     return {
-        'claim': normalize(claim)[:300],
+        'claim': claim[:300],
         'source_presence': presence,
         'source_excerpt': excerpt if exact else '',
         'textual_source_cue': cue,
+        'excerpt_source_cue': excerpt_cue,
+        'document_source_cue': document_cue,
         'external_verification': clean('external_verification', {'NOT_CHECKED', 'UNCONFIRMED', 'CONSISTENT_WITH_SUPPLIED_MATERIAL'}),
-        'support': clean('support', {'SUFFICIENT','PARTIAL','INSUFFICIENT','UNKNOWN','NOT_APPLICABLE'}),
+        'support': support,
+        'reported_support': reported_support,
+        'claim_grounding': 'EXACT_LOCAL_SENTENCE' if anchored else 'UNVERIFIED',
         'review_scope': 'full_text' if complete else 'excerpt',
         'independently_verified': False,
     }
@@ -228,7 +284,7 @@ def reconcile_evidence_observation(text, metadata, *, is_en=False):
         if any(c in sentence[:match.start()] for c in ('«','“','"')) and any(
                 c in sentence[match.end():] for c in ('»','”','"')):
             continue
-        observed = metadata['textual_source_cue'] or (
+        observed = metadata.get('document_source_cue', metadata.get('textual_source_cue', '')) or (
             metadata['source_excerpt'] if metadata['source_presence'] == 'PRESENT' else '')
         if not observed and metadata['review_scope'] == 'full_text':
             continue

@@ -2603,18 +2603,20 @@ function renderResults(data) {
     const ctx = data.context;
     if (ctx && ctx.available && ctx.verdict !== 'CONTEXTUALLY_NEUTRAL' && ctx.verdict !== 'NO_CONTEXT') {
         const verdictMap = {
-            'LIKELY_DISPLACEMENT': currentLang === 'uk' ? '🚨 ВІРОГІДНЕ ВІДВОЛІКАННЯ' : '🚨 LIKELY DISPLACEMENT',
-            'SUSPICIOUS_TIMING':   currentLang === 'uk' ? '⚠️ ПІДОЗРІЛИЙ ТАЙМИНГ'     : '⚠️ SUSPICIOUS TIMING',
+            'LIKELY_DISPLACEMENT': currentLang === 'uk' ? '🚨 СИЛЬНІ СИГНАЛИ КОНТЕКСТУ' : '🚨 STRONG CONTEXT SIGNALS',
+            'SUSPICIOUS_TIMING':   currentLang === 'uk' ? '⚠️ СИГНАЛИ ДЛЯ ПЕРЕВІРКИ'    : '⚠️ SIGNALS TO REVIEW',
             'MONITOR':             currentLang === 'uk' ? '👁 МОНІТОРИНГ'              : '👁 MONITOR',
         };
         document.getElementById('contextVerdict').textContent =
             verdictMap[ctx.verdict] || ctx.verdict;
 
         const signalMap = {
-            'DISTRACTION_TOPIC':             currentLang === 'uk' ? 'тема-відволікач'       : 'distraction topic',
+            'DISTRACTION_TOPIC':             currentLang === 'uk' ? 'сенсаційна тема'       : 'salient topic',
             'ACTIVE_ACCOUNTABILITY_CRISIS':  currentLang === 'uk' ? 'активна криза'         : 'active crisis',
-            'TOPIC_ISOLATED_FROM_FIELD':     currentLang === 'uk' ? 'ізольована від поля'   : 'isolated from field',
-            'OFFICIAL_CLAIM_OFF_TOPIC':      currentLang === 'uk' ? 'офіційна заява мимо'   : 'official claim off-topic',
+            'TOPIC_ISOLATED_FROM_FIELD':     currentLang === 'uk' ? 'немає лексичного збігу' : 'no lexical match',
+            'FIELD_COMPARISON_UNKNOWN':     currentLang === 'uk' ? 'порівнянність не встановлена' : 'field comparability unknown',
+            'SALIENT_MENTION_ANALYZED':      currentLang === 'uk' ? 'згадка як предмет аналізу' : 'mention under analysis',
+            'OFFICIAL_CLAIM_OFF_TOPIC':      currentLang === 'uk' ? 'офіційне формулювання у фрагменті' : 'official framing in passage',
         };
         document.getElementById('contextSignals').textContent =
             (ctx.signals || []).map(s => signalMap[s] || s).join(' · ') || '—';

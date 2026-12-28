@@ -783,6 +783,59 @@ class ContextCompletenessChecker:
                 break
         return False
 
+    # In a bounded chronology a dated event is named as a candidate for
+    # further comparison, not as evidence of a universal absence or as a
+    # stand-alone allegation about the event. The term "ultimatum" alone
+    # must not demand a counter-position where the author explicitly limits
+    # the inference. Require an incomplete register, a missing temporal
+    # match, a genuinely enumerated dated event label and an immediate,
+    # matching control-search disclaimer. Qualify only the nominative
+    # ultimatum cue, not any other (potentially coordinated) strong cue.
+    _control_search_head = re.compile(
+        r'^\s*(?:(?:і\s+|й\s+)?нарешті,\s*)?є\s+'
+        r'(?:гучні\s+)?(?:зовнішньополітичні\s+)?'
+        r'(?:рішення|події|випадки),\s*для\s+яких\s+'
+        r'у\s+(?:нашому\s+)?(?:неповному|попередньому|обмеженому)\s+'
+        r'(?:переліку|реєстрі)\s+не\s+(?:знайдено|виявлено)\s+'
+        r'близьк(?P<gender>ого|ої)\s+за\s+часом\s+'
+        r'(?P<target>релізу|публікації)\s+(?P<object>файлів|документів|матеріалів)\s*:\s+', re.I)
+    _control_date = (
+        r'(?:(?:[1-9]|[12]\d|3[01])\s+)?'
+        r'(?:січня|лютого|березня|квітня|травня|червня|липня|'
+        r'серпня|вересня|жовтня|листопада|грудня)\s+(?:19|20)\d{2}\s+року')
+    _control_modifier = r'[^\W\d_]+(?:ський|цький|зький|ний|овий|чий|вий)'
+    _control_prior_item = (
+        r'(?:(?:' + _control_modifier + r')\s+){0,3}'
+        r'(?:указ|рішення|зустріч|оголошення|заява)\s+' + _control_date)
+    _control_label_prefix = re.compile(
+        r'^(?:' + _control_prior_item + r'(?:,\s*|\s+(?:і|й|та)\s+)){0,3}'
+        r'(?:(?:' + _control_modifier + r')\s+){0,2}тарифний\s+$', re.I)
+    _control_label_tail = re.compile(
+        r'^\s+' + _control_date + r'(?:,\s*від\s+якого\s+'
+        r'[^\W\d_]+\s+згодом\s+відступив)?[.!…]?$', re.I)
+    _control_search_following = re.compile(
+        r'^\s*це\s+(?:лише\s+)?кандидати\s+для\s+(?:повного\s+)?'
+        r'контрольного\s+пошуку,\s*а\s+не\s+'
+        r'(?:встановлена|доведена|підтверджена)\s+відсутність\s+'
+        r'(?P<target>релізів|публікацій)(?:\s+(?P<object>файлів|документів|матеріалів))?[.!…]?$', re.I)
+
+    def _bounded_control_chronology(self, match, clause, sentences, index):
+        if (match.group().casefold() != 'ультиматум'
+                or clause != sentences[index]
+                or index + 1 >= len(sentences)):
+            return False
+        prefix = clause[:match.start()]
+        head = self._control_search_head.match(prefix)
+        next_scope = self._control_search_following.fullmatch(sentences[index + 1])
+        target_forms = {'релізу': ('ого', 'релізів'), 'публікації': ('ої', 'публікацій')}
+        return bool(head and next_scope
+                    and target_forms[head['target'].casefold()]
+                    == (head['gender'].casefold(), next_scope['target'].casefold())
+                    and (not next_scope['object']
+                         or head['object'].casefold() == next_scope['object'].casefold())
+                    and self._control_label_prefix.fullmatch(prefix[head.end():])
+                    and self._control_label_tail.fullmatch(clause[match.end():]))
+
     def _qualified_cue(self, match, clause, sentences, index):
         marker = match.group().lower()
         prev = sentences[index - 1] if index else ''
@@ -803,6 +856,7 @@ class ContextCompletenessChecker:
             or self._in_title(match, clause)
             or self._epistemic_or_recap_scope(match, clause, sentences, index)
             or self._rejected_goal_scope(match, clause, sentences, index)
+            or self._bounded_control_chronology(match, clause, sentences, index)
             or (marker == 'всі' and self._negated_document_coverage.fullmatch(prefix))
             or (marker == 'загроза' and self._declared_threat_before.search(prefix)
                 and self._declared_threat_after.match(after))

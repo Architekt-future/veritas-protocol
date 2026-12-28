@@ -30,7 +30,7 @@ Limitations (free tier):
 import re
 import time
 import threading
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Tuple
 from collections import Counter
 
@@ -88,13 +88,136 @@ ACCOUNTABILITY_CRISIS_KEYWORDS = [
 # Topics that historically appear as distractions
 # Not inherently bad — but suspicious when appearing alongside accountability crises
 DISTRACTION_TOPIC_PATTERNS = [
-    r'\b(ufo|uap|alien|extraterrestrial|unidentified\s+(aerial|flying))\b',
+    r'\b(ufo|uap|нло|нпя|alien|extraterrestrial|unidentified\s+(aerial|flying))\b',
     r'\b(declassified|secret\s+files|hidden\s+files|government\s+files|released\s+files)\b',
     r'\b(celebrity|kardashian|taylor\s+swift|kanye|beyonc)\b',
     r'\b(sports\s+drama|player\s+transfer|championship\s+controversy)\b',
     r'\b(royal\s+family|meghan|harry|palace\s+drama)\b',
     r'\b(shark\s+attack|missing\s+(person|child)|miracle|rescue)\b',
 ]
+
+# A mention discussed as a possible diversion is not itself a diversion.
+# Apply only to the local grammatical role of an individual salience hit.
+# In particular, attribution alone is NOT an exemption: reporting that a
+# public official announced a sensational discovery can still raise a signal.
+_SALIENCE_CLAUSE_BOUNDARY = re.compile(
+    r'(?<=[.!?…])\s+|\n+|;\s*|(?:,\s*|\s+[—–]\s+)(?='
+    r'(?:але|проте|однак|натомість|but|however|nevertheless)\b)', re.I
+)
+_META_TOPIC_PREFIX = re.compile(
+    r"(?:\bтем(?:у|и|і|ою|а)\s+|\b(?:the\s+)?topic\s+of\s+)$", re.I
+)
+_META_DISTRACTION_SUFFIX = re.compile(
+    r"^\s*(?:для\s+(?:відвернення|відволікання|перемикання)\s+уваги|"
+    r"як\s+(?:(?:можливий|потенційний|ймовірний)\s+)?(?:відволікання|відволікач|"
+    r"засіб\s+відволікання)|(?:to\s+divert\s+attention|to\s+distract|"
+    r"as\s+(?:(?:a|an|possible|potential)\s+){0,2}(?:distraction|diversion)))\b", re.I
+)
+_META_COVERAGE_PREFIX = re.compile(
+    r"(?:\b(?:аналізує|аналізуємо|аналізували|досліджує|досліджуємо|досліджували|"
+    r"порівнює|порівнюємо)\s+(?:медійне\s+)?(?:висвітлення|обговорення)\s+"
+    r"|\b(?:analys(?:e|es|ed)|analyz(?:e|es|ed)|examine(?:s|d)?|"
+    r"stud(?:y|ies|ied)|compar(?:e|es|ed))\s+(?:media\s+)?"
+    r"(?:coverage|discussion|framing)\s+of\s+)$", re.I
+)
+
+# Specific metalinguistic use: statements about cited examples and explicit
+# disclaimers that the work is not adjudicating the underlying claim.
+_META_EXAMPLE_PREFIX = re.compile(
+    r"(?:\b(?:a|one|the)\s+(?:cited\s+)?historical\s+example\s+"
+    r"(?:mentions|cites|references)\s+"
+    r"|\bу\s+(?:наведеному\s+)?історичному\s+прикладі\s+"
+    r"(?:згадано|наведено)\s+"
+    r"|\bnot\s+the\s+truth\s+of\s+claims\s+about\s+"
+    r"|\bне\s+(?:істинність|правдивість)\s+тверджень\s+про\s+)$", re.I
+)
+
+
+# Do not qualify a hit when its local continuation itself promotes a proof
+# claim. A metalinguistic opener cannot immunize a coordinated assertion.
+_PROMOTIONAL_SUFFIX = re.compile(
+    r"^\s*(?:(?:files|records|documents|матеріали|файли)\s+)?"
+    r"(?:(?:prove(?:s|d)?|confirm(?:s|ed)?|довод(?:ить|ять)|підтверджу(?:є|ють))\b|"
+    r"(?:as\s+proof|як\s+доказ)\b)"
+    r"|^\s*(?:[, ]\s*)?(?:and|і|й|та)\s+(?:(?:we|they|researchers|ми|вони)\s+)?"
+    r"(?:prove(?:s|d)?|confirm(?:s|ed)?|довод(?:ить|ять|имо)|підтверджу(?:є|ють|ємо))\b",
+    re.I,
+)
+
+# A dated, attributed chronology may mention a past disclosure *intention*.
+# This is narrower than suppressing all historical claims: a fresh report
+# about a sensational discovery, or the assertion that old files actually
+# prove one, remains eligible. The reference date comes from the field.
+_HISTORICAL_DISCLOSURE_PREFIX = re.compile(
+    r"^\s*(?:того\s+самого\s+дня|того\s+ж\s+дня)\s+"
+    r"[^,;.!?]{2,80}?(?:оголосив|оголосила|повідомив|повідомила)\s+"
+    r"про\s+намір\s+[^,;.!?]{0,80}?розкритт[яю]\s+інформації\s+щодо\s+$"
+    r"|^\s*(?:on\s+)?(?:the\s+)?same\s+day[,]?\s+"
+    r"[^,;.!?]{2,80}?(?:announced|reported)\s+(?:an\s+|his\s+|her\s+)?intention\s+"
+    r"to\s+(?:[^,;.!?]{0,80}?\s+)?(?:release|disclose)\s+information\s+"
+    r"(?:about|on|concerning)\s+$", re.I
+)
+_MONTHS = {m: n for n, names in enumerate((
+    ('січня', 'january'), ('лютого', 'february'), ('березня', 'march'),
+    ('квітня', 'april'), ('травня', 'may'), ('червня', 'june'),
+    ('липня', 'july'), ('серпня', 'august'), ('вересня', 'september'),
+    ('жовтня', 'october'), ('листопада', 'november'), ('грудня', 'december'),
+), 1) for m in names}
+_MONTH_NAMES = '|'.join(_MONTHS)
+_DATED_ATTRIBUTION_UK = re.compile(
+    r'^\s*(\d{1,2})\s+(' + _MONTH_NAMES + r')\s+(\d{4})\s+року\s+'
+    r'[^,;.!?]{2,100}?\b(?:повідомив|повідомила|заявив|заявила|повідомило)\b', re.I
+)
+_DATED_ATTRIBUTION_EN = re.compile(
+    r'^\s*(?:on\s+)?(' + _MONTH_NAMES + r')\s+(\d{1,2}),?\s+(\d{4}),?\s+'
+    r'[^,;.!?]{2,100}?\b(?:reported|said|announced)\b', re.I
+)
+
+def _dated_past_reference(preceding, reference_time):
+    for clause in reversed(preceding[-2:]):
+        uk = _DATED_ATTRIBUTION_UK.match(clause)
+        en = _DATED_ATTRIBUTION_EN.match(clause)
+        if uk or en:
+            day, month, year = uk.groups() if uk else (en[2], en[1], en[3])
+            try:
+                cited = datetime(int(year), _MONTHS[month.casefold()], int(day), tzinfo=timezone.utc)
+            except ValueError:
+                return False
+            # News-field comparison is near-current, not a reconstruction of
+            # the field at the date of the cited historical announcement.
+            return reference_time - cited >= timedelta(days=7)
+    return False
+
+def _salience_units(text: str, reference_time: Optional[datetime] = None):
+    """Yield bounded, unqualified salience-hit contexts (not whole articles).
+
+    Suppressing one metalinguistic use must not suppress a second real hit,
+    including an unrelated promotional claim elsewhere in the same paragraph.
+    This is lexical scope, not full discourse or intention analysis.
+    """
+    for paragraph in re.split(r'\n\s*\n', text):
+        clauses = _SALIENCE_CLAUSE_BOUNDARY.split(paragraph)
+        for i, clause in enumerate(clauses):
+            for pattern in DISTRACTION_TOPIC_PATTERNS:
+                for hit in re.finditer(pattern, clause, re.I):
+                    prefix = clause[:hit.start()][-200:]
+                    suffix = clause[hit.end():][:200]
+                    qualified = ((_META_TOPIC_PREFIX.search(prefix)
+                                  and _META_DISTRACTION_SUFFIX.match(suffix))
+                                 or _META_COVERAGE_PREFIX.search(prefix)
+                                 or _META_EXAMPLE_PREFIX.search(prefix)
+                                 or (reference_time is not None
+                                     and _HISTORICAL_DISCLOSURE_PREFIX.fullmatch(clause[:hit.start()])
+                                     and _dated_past_reference(clauses[:i], reference_time)))
+                    if qualified and not _PROMOTIONAL_SUFFIX.match(suffix):
+                        continue
+                    # Align comparison and official framing with the salience hit.
+                    # A remote headline, opening paragraph or independent sentence
+                    # may neither create nor erase this hit's contextual signal.
+                    before = ' '.join(prefix.split()[-24:])
+                    after = ' '.join(suffix.split()[:24])
+                    yield ' '.join(part for part in (before, hit.group(), after) if part)
+
 
 # ── TOPIC CLASSIFIER ─────────────────────────────────────────────────────────
 # If text clearly belongs to one of these domains — context displacement
@@ -215,7 +338,11 @@ class NewsEvent:
         )
 
     def _extract_keywords(self) -> List[str]:
-        """Extract meaningful keywords (no stopwords, 4+ chars). Latin + Cyrillic."""
+        return self.topic_keywords(self.title_lower)
+
+    @staticmethod
+    def topic_keywords(text: str) -> List[str]:
+        """Extract comparable keywords (no stopwords, 4+ chars). Latin + Cyrillic."""
         stopwords = {
             # EN
             'that', 'this', 'with', 'from', 'have', 'will', 'been', 'were',
@@ -232,7 +359,7 @@ class NewsEvent:
             'заявив', 'заявила', 'заявили', 'стало', 'відомо', 'проти',
         }
         # a-zA-Z — латиниця; а-яіїєА-ЯІЇЄ — українська кирилиця (+ спільні з рос.)
-        words = re.findall(r'\b[a-zA-Zа-яіїєА-ЯІЇЄ]{4,}\b', self.title_lower)
+        words = re.findall(r'\b[a-zа-яіїєґ]{4,}\b', text.lower())
         return [w for w in words if w not in stopwords]
 
 
@@ -243,6 +370,15 @@ class ContextState:
     Snapshot of the current information field.
     Built from N recent news headlines across multiple sources.
     """
+
+    GENERIC_WORDS = {
+        'files', 'report', 'says', 'said', 'news', 'new', 'year',
+        'time', 'home', 'make', 'take', 'know', 'come', 'look',
+        'case', 'deal', 'plan', 'move', 'week', 'days', 'week',
+        'president', 'government', 'official', 'officials', 'country',
+        'state', 'court', 'people', 'world', 'after', 'over',
+        'first', 'last', 'back', 'more', 'says', 'next', 'show',
+    }
 
     def __init__(self, events: List[NewsEvent], built_at: float):
         self.events = events
@@ -255,14 +391,6 @@ class ContextState:
 
         # Hot topics — keywords appearing in 2+ headlines
         # Exclude generic words that appear in many unrelated contexts
-        GENERIC_WORDS = {
-            'files', 'report', 'says', 'said', 'news', 'new', 'year',
-            'time', 'home', 'make', 'take', 'know', 'come', 'look',
-            'case', 'deal', 'plan', 'move', 'week', 'days', 'week',
-            'president', 'government', 'official', 'officials', 'country',
-            'state', 'court', 'people', 'world', 'after', 'over',
-            'first', 'last', 'back', 'more', 'says', 'next', 'show',
-        }
         all_keywords = []
         for e in events:
             all_keywords.extend(e.keywords)
@@ -270,7 +398,7 @@ class ContextState:
         self.hot_topics = {
             word: count
             for word, count in keyword_counts.items()
-            if count >= 2 and word not in GENERIC_WORDS
+            if count >= 2 and word not in self.GENERIC_WORDS
         }
 
         # Crisis level: what fraction of headlines are accountability-related
@@ -282,23 +410,43 @@ class ContextState:
         """True if 10%+ of current headlines are accountability-related."""
         return self.crisis_ratio >= threshold
 
-    def is_topic_in_field(self, text: str) -> Tuple[bool, float]:
-        """
-        Check if text's topics overlap with current hot topics.
-        Returns (is_present, overlap_score 0-1)
-        """
-        text_lower = text.lower()
-        text_words = set(re.findall(r'\b[a-zA-Z]{4,}\b', text_lower))
+    def is_topic_in_field(self, text: str) -> Tuple[Optional[bool], Optional[float]]:
+        """Lexical overlap only. None means there is no comparable field.
 
-        if not self.hot_topics:
-            return False, 0.0
+        The absence of identical words in a different language/script is
+        not evidence of thematic isolation. Even with comparable text this
+        remains a lexical heuristic; inflection and translation are not solved.
+        """
+        text_words = set(NewsEvent.topic_keywords(text)) - self.GENERIC_WORDS
+        hot_words = set(self.hot_topics)
+        if not text_words or not hot_words:
+            return None, None
 
-        overlap = sum(
-            1 for word in text_words
-            if word in self.hot_topics
+        overlap = len(text_words & hot_words)
+        if overlap:
+            score = min(1.0, overlap / max(1, len(hot_words) * 0.3))
+            return True, round(score, 3)
+
+        def script(word):
+            if re.fullmatch(r'[a-z]+', word):
+                return 'latin'
+            if re.fullmatch(r'[а-яіїєґ]+', word):
+                return 'cyrillic'
+            return 'mixed'
+
+        unit_scripts = {script(w) for w in text_words}
+        hot_script_count = Counter(script(w) for w in hot_words)
+        # Multiple comparable hot words per script are required to infer
+        # a lexical non-overlap; one stray acronym cannot establish coverage.
+        unsupported_words = any(
+            script(word) == 'mixed'
+            for word in re.findall(r'[^\W\d_]{4,}', text.lower())
         )
-        score = min(1.0, overlap / max(1, len(self.hot_topics) * 0.3))
-        return overlap > 0, round(score, 3)
+        if (unsupported_words or 'mixed' in unit_scripts or
+                any(hot_script_count[sc] < 2 for sc in unit_scripts)):
+            return None, None
+
+        return False, 0.0
 
     # NB (20.09.2026, логи brand3): старий матчинг (1) порівнював латинські «якорі» як ПІДРЯДКИ
     # ("sol" з "GPT-5.6 Sol" збігалося з "solo", "soldier", "solidarity"), (2) склеював УСІ цифри
@@ -572,50 +720,52 @@ class ContextEngine:
                 ),
             }
 
-        text_lower = text.lower()
         signals = []
         score = 0.0
+        in_field = None
+        overlap_score = None
+        field_comparison_status = 'NOT_APPLICABLE'
 
-        # ── Signal 1: Is text a distraction topic? ───────────────────────
-        is_distraction_topic = any(
-            re.search(p, text_lower, re.IGNORECASE)
-            for p in DISTRACTION_TOPIC_PATTERNS
-        )
-
-        # ── Signal 2: Is accountability crisis active in the field? ──────
+        # Score each local, unqualified hit separately. The strongest hit
+        # decides the advisory; neither cross-sentence official framing
+        # nor unrelated field overlap is borrowed from the rest of the text.
         has_crisis = ctx.has_active_accountability_crisis()
+        for unit in _salience_units(text, datetime.fromtimestamp(ctx.built_at, tz=timezone.utc)):
+            unit_in_field, unit_overlap = ctx.is_topic_in_field(unit)
+            unit_signals = ['DISTRACTION_TOPIC']
+            unit_score = 0.30
 
-        # ── Signal 3: Does the text overlap with hot field topics? ────────
-        # For long texts use only first 150 words — long articles always
-        # contain common words that overlap with RSS field, masking displacement
-        text_for_field = ' '.join(text.split()[:150])
-        in_field, overlap_score = ctx.is_topic_in_field(text_for_field)
-
-        # ── Signal 4: Official/breaking claim ────────────────────────────
-        official_claim = bool(re.search(
-            r'\b(official|declassified|confirmed|revealed|released|breaking)\b',
-            text_lower, re.IGNORECASE
-        ))
-
-        # ── Scoring ───────────────────────────────────────────────────────
-        # Distraction topic alone is a signal — crisis amplifies it.
-        # NOT in field = stronger displacement signal.
-
-        if is_distraction_topic:
-            signals.append('DISTRACTION_TOPIC')
-            score += 0.30               # base: sensational/conspiracy topic
-
-            if not in_field:
-                signals.append('TOPIC_ISOLATED_FROM_FIELD')
-                score += 0.20           # topic absent from current news field
+            if unit_in_field is False:
+                unit_signals.append('TOPIC_ISOLATED_FROM_FIELD')
+                unit_score += 0.20
+            elif unit_in_field is None:
+                # The public API already preserves the signals list, so
+                # incomparability survives downstream without schema changes.
+                unit_signals.append('FIELD_COMPARISON_UNKNOWN')
 
             if has_crisis:
-                signals.append('ACTIVE_ACCOUNTABILITY_CRISIS')
-                score += 0.25           # amplifier: there IS a crisis to displace from
+                unit_signals.append('ACTIVE_ACCOUNTABILITY_CRISIS')
+                unit_score += 0.25
+                official_claim = re.search(
+                    r'\b(official|declassified|confirmed|revealed|released|breaking)\b',
+                    unit, re.I,
+                )
+                if unit_in_field is False and official_claim:
+                    unit_signals.append('OFFICIAL_CLAIM_OFF_TOPIC')
+                    unit_score += 0.15
 
-                if official_claim:
-                    signals.append('OFFICIAL_CLAIM_OFF_TOPIC')
-                    score += 0.15       # extra: official framing used as cover
+            if unit_score > score:
+                signals = unit_signals
+                score = unit_score
+                in_field = unit_in_field
+                overlap_score = unit_overlap
+                field_comparison_status = (
+                    'LEXICAL_OVERLAP' if in_field is True else
+                    'NO_LEXICAL_OVERLAP' if in_field is False else 'UNKNOWN'
+                )
+
+        if not signals and any(re.search(p, text, re.I) for p in DISTRACTION_TOPIC_PATTERNS):
+            signals.append('SALIENT_MENTION_ANALYZED')
 
         # ── Verdict ──────────────────────────────────────────────────────
         score = round(min(1.0, score), 3)
@@ -623,26 +773,26 @@ class ContextEngine:
         if score >= 0.70:
             verdict = 'LIKELY_DISPLACEMENT'
             explanation_uk = (
-                'Висока ймовірність навмисного відволікання уваги. '
-                'Текст підіймає сенсаційну тему на фоні активної кризи відповідальності, '
-                'і його тематика ізольована від поточного інформаційного поля.'
+                'Сильне поєднання лексичних сигналів відволікання уваги: '
+                'сенсаційна тема на тлі активної кризи відповідальності без '
+                'розпізнаного збігу слів із порівнюваними заголовками. '
+                'Це не встановлює навмисність, причинність або фактичне відволікання.'
             )
             explanation_en = (
-                'High probability of deliberate attention displacement. '
-                'Text raises a sensational topic against an active accountability crisis '
-                'and its subject is isolated from the current information field.'
+                'Strong combination of lexical displacement signals: a salient topic '
+                'during an accountability crisis with no recognized keyword overlap in '
+                'comparable headlines. This does not establish intent, causation, '
+                'or actual displacement.'
             )
         elif score >= 0.45:
             verdict = 'SUSPICIOUS_TIMING'
             explanation_uk = (
-                'Підозрілий тайминг публікації. '
-                'Тема може бути використана як відволікання, '
-                'але недостатньо сигналів для впевненого висновку.'
+                'Виявлено поєднання лексичних сигналів для перевірки контексту. '
+                'Фактичний тайминг публікації, відволікання та намір не встановлені.'
             )
             explanation_en = (
-                'Suspicious publication timing. '
-                'Topic may be used as distraction, '
-                'but insufficient signals for confident conclusion.'
+                'A combination of lexical signals warrants contextual review. '
+                'Actual publication timing, displacement and intent are not established.'
             )
         elif score >= 0.20:
             verdict = 'MONITOR'
@@ -650,8 +800,18 @@ class ContextEngine:
             explanation_en = 'Weak displacement signals. Worth monitoring context.'
         else:
             verdict = 'CONTEXTUALLY_NEUTRAL'
-            explanation_uk = 'Текст органічно вписується в поточне інформаційне поле.'
-            explanation_en = 'Text fits organically into the current information field.'
+            if 'SALIENT_MENTION_ANALYZED' in signals:
+                explanation_uk = ('Розпізнані згадки сенсаційної теми є предметом аналізу, '
+                                  'а не самостійною заявою. Ізоляцію не оцінено.')
+                explanation_en = ('Recognized salient-topic mentions are being discussed '
+                                  'rather than asserted independently. Isolation was not scored.')
+            else:
+                explanation_uk = 'Не виявлено лексичного сигналу сенсаційної теми.'
+                explanation_en = 'No lexical salience-topic signal was detected.'
+
+        if field_comparison_status == 'UNKNOWN':
+            explanation_uk += ' Порівнянність із новинним полем не встановлена; ізоляцію не оцінено.'
+            explanation_en += ' Field comparability is not established; isolation was not scored.'
 
         return {
             'displacement_score':   score,
@@ -660,6 +820,7 @@ class ContextEngine:
             'context_available':    True,
             'topic_in_field':       in_field,
             'field_overlap_score':  overlap_score,
+            'field_comparison_status': field_comparison_status,
             'context_summary':      ctx.summary(),
             'explanation_uk':       explanation_uk,
             'explanation_en':       explanation_en,
