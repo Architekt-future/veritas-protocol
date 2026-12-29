@@ -836,6 +836,43 @@ class ContextCompletenessChecker:
                     and self._control_label_prefix.fullmatch(prefix[head.end():])
                     and self._control_label_tail.fullmatch(clause[match.end():]))
 
+    # Distinguish a limit on inference between measurements/categories from
+    # a universal empirical denial. Correlation is compatible with a lack
+    # of automatic evidentiary sufficiency. Require an explicit non-agent
+    # antecedent in the immediately preceding sentence and a syntactically
+    # complete denial of automatic proof of ANOTHER member of the same set.
+    # This never qualifies "none is evidence", a denial of a concrete event,
+    # an unqualified assertion about people, or coordinated accusations.
+    _correlation_antecedent = re.compile(
+        r'^\s*(?:ці|такі)\s+(?:виміри|показники|ознаки|критерії|метрики|характеристики|змінні)'
+        r'\s+(?:(?:можуть|здатні)\s+корелювати|корелюють)'
+        r'(?:\s+(?:між\s+собою|один\s+з\s+одним))?[.!…]?$|'
+        r'^\s*(?:these|such)\s+(?:dimensions|indicators|metrics|criteria|features|variables|characteristics)'
+        r'\s+(?:(?:may|can|could)\s+correlate|correlate)'
+        r'(?:\s+(?:with\s+each\s+other|with\s+one\s+another))?[.!…]?$', re.I)
+    _inference_limit = re.compile(
+        r'^\s*(?:(?:але|проте|однак)\s+)?(?P<uk>жоден)'
+        r'(?:\s+(?:із|з)\s+(?:них|цих\s+(?:вимірів|показників|критеріїв)))?'
+        r'\s+(?:не\s+є\s+(?:автоматичним|самодостатнім)\s+доказом|'
+        r'(?:автоматично|сам\s+по\s+собі)\s+не\s+доводить|'
+        r'не\s+доводить\s+(?:автоматично|сам\s+по\s+собі))'
+        r'\s+(?:іншого|одного\s+з\s+інших)[.!…]?$|'
+        r'^\s*(?:(?:but|however)\s*,?\s*)?(?P<en>none)(?:\s+of\s+them)?'
+        r'\s+(?:is\s+(?:automatic|sufficient)\s+proof\s+of|'
+        r'(?:automatically|by\s+itself)\s+proves)'
+        r'\s+(?:another|any\s+other)[.!…]?$', re.I)
+
+    def _correlation_inference_scope(self, match, clause, sentences, index):
+        if (match.group().casefold() not in {'жоден', 'none'}
+                or clause != sentences[index] or index == 0):
+            return False
+        shape = self._inference_limit.fullmatch(clause)
+        if not shape:
+            return False
+        cue = 'uk' if shape['uk'] is not None else 'en'
+        return bool(shape.span(cue) == match.span()
+                    and self._correlation_antecedent.fullmatch(sentences[index - 1]))
+
     def _qualified_cue(self, match, clause, sentences, index):
         marker = match.group().lower()
         prev = sentences[index - 1] if index else ''
@@ -857,6 +894,7 @@ class ContextCompletenessChecker:
             or self._epistemic_or_recap_scope(match, clause, sentences, index)
             or self._rejected_goal_scope(match, clause, sentences, index)
             or self._bounded_control_chronology(match, clause, sentences, index)
+            or self._correlation_inference_scope(match, clause, sentences, index)
             or (marker == 'всі' and self._negated_document_coverage.fullmatch(prefix))
             or (marker == 'загроза' and self._declared_threat_before.search(prefix)
                 and self._declared_threat_after.match(after))
