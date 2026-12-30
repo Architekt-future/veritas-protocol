@@ -441,6 +441,8 @@ class ContextCompletenessChecker:
         return set(self._topic_terms.findall(value.lower())) - self._generic_terms
 
     def _related_alternative(self, claim: str, candidate: str) -> bool:
+        claim = self._http_url.sub(' ', claim)
+        candidate = self._http_url.sub(' ', candidate)
         if not (self._alternative_intro.search(candidate)
                 or self._any_match(self.counterposition_patterns, candidate)):
             return False
@@ -921,6 +923,7 @@ class ContextCompletenessChecker:
             or self._methodological_scope(match, clause, prev, following)
             or self._criterion_distinction(match, clause, prev)
             or self._bounded_recognition_or_method(match, clause, sentences, index)
+            or self._bounded_test_status(match, clause)
             or (marker == 'жоден' and self._declaration_insufficient.fullmatch(clause))
             or (marker == 'вимагають' and self._qualified_property_requirement.fullmatch(clause))
             or (marker == 'загроза' and self._ceased_threat_perception.search(prefix))
@@ -996,6 +999,44 @@ class ContextCompletenessChecker:
         r'(?:проголошеній\s+прихильності\s+до\s+[^,;.!?]+|'
         r'(?:власній\s+)?декларації\s+[^,;.!?]+)[.!…]?$', re.I)
 
+    # A hyperlink destination is infrastructure, not a linguistic claim.
+    # Preserve the visible link label and original excerpts. Ignore tokens
+    # inside HTTP(S) URLs only when searching for lexical strong cues or
+    # counter-positions; source detection still sees the unmodified text.
+    _http_url = re.compile(
+        r'https?://(?:[^\s<>"“”«»\[\]()]|\([^\s<>"“”«»\[\]()]*\))+', re.I)
+
+    def _in_link_destination(self, match, clause: str) -> bool:
+        return any(url.start() <= match.start() < url.end()
+                   for url in self._http_url.finditer(clause))
+
+    # Reports of a finite, named set's protocol status are not categorical
+    # assertions of universal behavior. Require a numbered experimental
+    # group AND an explicit status predicate or an expressly recorded STOP.
+    # Qualify the individual cue, not any other claim in the same sentence.
+    _finite_test_status_after = re.compile(
+        r'^\s+(?:три|чотири|п[\x27’ʼ]ять|шість|сім|вісім|дев[\x27’ʼ]ять|десять|\d{1,5})\s+'
+        r'(?:(?:передбачені|контрольні|синтетичні|позитивні|негативні|первинні)\s+)?'
+        r'(?:невизначеності|випадки|фікстури|тести|перевірки|умови|прогони)\s+'
+        r'(?:зберігаються\s+як|позначені\s+як|класифіковані\s+як|отримали\s+статус|'
+        r'мають\s+статус)\s+(?:UNKNOWN|PASS|FAIL|PARTIAL|NOT\s+RUN|STOP)[.!…]?$', re.I)
+    _finite_test_status_en_after = re.compile(
+        r'^\s+(?:three|four|five|six|seven|eight|nine|ten|\d{1,5})\s+'
+        r'(?:(?:expected|predefined|control|synthetic|positive|negative|primary)\s+)?'
+        r'(?:unknowns|cases|fixtures|tests|checks|conditions|runs)\s+'
+        r'(?:remain|are\s+(?:marked|classified)\s+as|have\s+status|received\s+status)\s+'
+        r'(?:UNKNOWN|PASS|FAIL|PARTIAL|NOT\s+RUN|STOP)[.!…]?$', re.I)
+    _recorded_stop = re.compile(
+        r'^\s*(?:всі|усі)\s+(?:етапи|фази|серії)\s+мають\s+зафіксований\s+STOP[.!…]?$|'
+        r'^\s*all\s+(?:stages|phases|series)\s+have\s+(?:a\s+)?recorded\s+STOP[.!…]?$', re.I)
+
+    def _bounded_test_status(self, match, clause: str) -> bool:
+        if match.group().casefold() not in {'всі', 'усі', 'all'}:
+            return False
+        return bool(self._recorded_stop.fullmatch(clause)
+                    or self._finite_test_status_after.fullmatch(clause[match.end():])
+                    or self._finite_test_status_en_after.fullmatch(clause[match.end():]))
+
     def _claim_candidates(self, text: str):
         """Yield locally eligible clauses and their own comparison windows.
 
@@ -1014,7 +1055,8 @@ class ContextCompletenessChecker:
                     continue
                 matches = (m for p in self.strong_claim_patterns
                            for m in re.finditer(p, clause, re.I))
-                if not any(not self._qualified_cue(m, clause, sentences, index) for m in matches):
+                if not any(not self._in_link_destination(m, clause)
+                           and not self._qualified_cue(m, clause, sentences, index) for m in matches):
                     continue
                 nearby = (sentences[max(0, index - 2):index]
                           + clauses[:pos] + clauses[pos + 1:]
