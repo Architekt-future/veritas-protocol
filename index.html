@@ -35,13 +35,13 @@
             font-size: 0.75em; font-weight: bold;
         }
         .api-status.online  { background: #00ff88; color: #000; }
-        .api-status.offline { background: #ff4444; color: #fff; }
+        .api-status.offline { background: #ff4444; color: #000; }
         .api-status.checking{ background: #ffaa00; color: #000; }
 
         /* LANGUAGE TOGGLE */
         .lang-toggle {
             display: flex; background: rgba(0,0,0,0.5);
-            border: 1px solid rgba(255,255,255,0.15);
+            border: 1px solid #8290a8;
             border-radius: 20px; overflow: hidden; font-size: 0.78em;
         }
         .lang-btn {
@@ -78,14 +78,26 @@
             transition: border-color 0.2s, box-shadow 0.2s;
         }
         .input-group input:focus, .input-group textarea:focus {
-            outline: none; border-color: #00d4ff;
+            border-color: #00d4ff;
             box-shadow: 0 0 10px rgba(0,212,255,0.2);
         }
         .input-group textarea { min-height: 110px; resize: vertical; }
 
+        /* Visible keyboard focus, including the clipped language toggle. */
+        :is(button, input, textarea, a):focus-visible {
+            outline: 2px solid #fff; outline-offset: 3px;
+        }
+        .lang-btn:focus-visible { outline-offset: -3px; }
+        .lang-btn.active { font-weight: bold; text-decoration: underline; }
+        #oracleBtn:disabled, #ardBtn:disabled {
+            opacity: 0.55; cursor: not-allowed !important;
+        }
+        .input-group input, .input-group textarea { border-color: #8290a8; }
+        .input-group input::placeholder, .input-group textarea::placeholder { color: #a4afc2; opacity: 1; }
+
         /* OR */
         .or-divider {
-            text-align: center; color: #444; font-size: 0.75em;
+            text-align: center; color: #aab; font-size: 0.75em;
             margin: 10px 0; position: relative; letter-spacing: 3px;
         }
         .or-divider::before, .or-divider::after {
@@ -100,7 +112,7 @@
         .btn {
             flex: 1; padding: 13px 20px;
             background: linear-gradient(135deg, #5562d4, #6b35a8);
-            border: none; border-radius: 8px; color: #fff; font-weight: bold;
+            border: 1px solid #8290a8; border-radius: 8px; color: #fff; font-weight: bold;
             cursor: pointer; font-family: 'Courier New', monospace;
             font-size: 0.95em; letter-spacing: 2px;
             transition: transform 0.15s, box-shadow 0.15s, opacity 0.15s;
@@ -109,7 +121,7 @@
         .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
         .btn-clear {
             flex: 0 0 auto;
-            background: rgba(255,60,60,0.15); border: 1px solid rgba(255,60,60,0.35);
+            background: rgba(255,60,60,0.15); border: 1px solid #cc7777;
             color: #ff6666; font-size: 0.82em; padding: 13px 16px;
         }
         .btn-clear:hover { background: rgba(255,60,60,0.3); transform: none; box-shadow: none; }
@@ -131,14 +143,19 @@
         .witness-right { flex: 1; min-width: 0; }
         .entropy-bar {
             height: 30px; background: rgba(0,0,0,0.6);
-            border-radius: 15px; overflow: hidden;
+            border-radius: 15px; overflow: hidden; position: relative;
             border: 1px solid rgba(255,255,255,0.1);
         }
         .entropy-fill {
             height: 100%; transition: width 0.6s ease, background 0.6s ease;
-            display: flex; align-items: center; justify-content: center;
-            font-weight: bold; font-size: 0.78em; color: #000;
         }
+        /* Percentage is independent of fill width and gradient contrast. */
+        .entropy-percent {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            background: #101426; color: #fff; padding: 2px 6px;
+            border-radius: 4px; font-size: 0.78em; font-weight: bold; white-space: nowrap;
+        }
+        .entropy-percent:empty { display: none; }
         .entropy-labels {
             display: flex; justify-content: space-between;
             margin-top: 6px; font-size: 0.68em; color: #7788aa;
@@ -153,9 +170,9 @@
         .verdict.trusted    { background: rgba(0,255,136,0.1);   color: #00ff88; border: 1px solid rgba(0,255,136,0.3); }
         .verdict.acceptable { background: rgba(255,170,0,0.1);   color: #ffaa00; border: 1px solid rgba(255,170,0,0.3); }
         .verdict.suspicious { background: rgba(255,100,60,0.12); color: #ff6644; border: 1px solid rgba(255,100,60,0.35); }
-        .verdict.chaos      { background: rgba(200,0,0,0.18);    color: #ff3333; border: 1px solid rgba(255,0,0,0.45); animation: pulse 1.4s infinite; }
-        .verdict.manip      { background: rgba(180,0,220,0.18);  color: #dd44ff; border: 1px solid rgba(180,0,220,0.45); animation: pulse 1.4s infinite; }
-        @keyframes pulse { 0%,100%{ opacity:1; } 50%{ opacity:0.55; } }
+        .verdict.chaos      { background: rgba(200,0,0,0.18);    color: #ff6666; border: 1px solid rgba(255,0,0,0.45); }
+        .verdict.manip      { background: rgba(180,0,220,0.18);  color: #ee88ff; border: 1px solid rgba(180,0,220,0.45); }
+
 
 
 
@@ -197,7 +214,7 @@
             align-items: center;
             gap: 6px;
             font-size: 0.68em;
-            color: #556;
+            color: #99aacc;
             letter-spacing: 0.3px;
         }
         .vt-interaction-label {
@@ -212,7 +229,7 @@
             white-space: nowrap;
         }
         .vt-interaction-modules {
-            color: #445;
+            color: #99aacc;
             font-size: 0.85em;
         }
 
@@ -238,18 +255,26 @@
         }
         .tier-desc {
             font-size: 0.72em;
-            color: #667;
+            color: #99aacc;
             line-height: 1.5;
             letter-spacing: 0.3px;
         }
         .tier-trigger {
             font-size: 0.62em;
             letter-spacing: 1px;
-            opacity: 0.6;
             margin-top: 2px;
         }
 
 
+        @media (max-width: 600px) {
+            .witness-row { flex-direction: column; gap: 12px; }
+            .witness-score { flex: 0 0 auto; }
+            .witness-right { width: 100%; }
+            .influence-tier-block, .vt-interaction-row { flex-wrap: wrap; }
+            .tier-badge, .vt-interaction-label { white-space: normal; overflow-wrap: anywhere; }
+            .vt-interaction-modules, .source-tag a { overflow-wrap: anywhere; min-width: 0; }
+            .verdict { overflow-wrap: anywhere; }
+        }
         /* EXPLANATION */
         .explanation {
             margin-top: 14px; padding: 13px 16px;
@@ -271,7 +296,7 @@
         }
         .metric-label { font-size: 0.65em; color: #8899bb; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 1px; }
         .metric-value { font-size: 1.3em; font-weight: bold; color: #00d4ff; }
-        .metric-value.danger { color: #ff3333; }
+        .metric-value.danger { color: #ff6666; }
         .metric-value.warn   { color: #ffaa00; }
 
         /* NARRATIVE PANEL */
@@ -283,7 +308,7 @@
             display: none;
         }
         .narrative-title {
-            color: #778; font-size: 0.72em; letter-spacing: 2px;
+            color: #99aabb; font-size: 0.72em; letter-spacing: 2px;
             margin-bottom: 12px; text-transform: uppercase;
         }
         .narrative-dominant {
@@ -301,7 +326,7 @@
             font-size: 0.72em; color: #89b;
         }
         .narrative-nature {
-            font-size: 0.82em; color: #778;
+            font-size: 0.82em; color: #99aabb;
             line-height: 1.6; padding-top: 10px;
             border-top: 1px solid rgba(255,255,255,0.07);
             font-style: italic;
@@ -314,12 +339,12 @@
             border: 1px solid rgba(160,0,200,0.35); display: none;
         }
         .manip-title {
-            color: #cc44ff; font-size: 0.82em; letter-spacing: 2px;
+            color: #dd88ff; font-size: 0.82em; letter-spacing: 2px;
             margin-bottom: 12px; text-transform: uppercase;
         }
         .manip-score-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
-        .manip-score-val { font-size: 1.5em; font-weight: bold; color: #dd44ff; }
-        .manip-verdict-label { font-size: 0.85em; color: #cc44ff; }
+        .manip-score-val { font-size: 1.5em; font-weight: bold; color: #ee88ff; }
+        .manip-verdict-label { font-size: 0.85em; color: #dd88ff; }
         .manip-patterns { margin-top: 10px; }
         .manip-tag {
             display: inline-block;
@@ -332,7 +357,7 @@
         .lac-panel { margin-top: 16px; display: none; }
         .lac-inner { padding: 14px 16px; background: rgba(0,0,0,0.3); border-radius: 8px; }
         .lac-row { margin-bottom: 8px; font-size: 0.82em; }
-        .lac-label { color: #778; }
+        .lac-label { color: #99aabb; }
         .lac-val   { font-weight: bold; margin-left: 6px; }
         .lac-missing {
             margin-top: 10px; padding: 8px 12px;
@@ -359,13 +384,13 @@
         .pivot-verdict-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 6px; }
         .pivot-verdict-val { font-size: 1.2em; font-weight: bold; color: #fb923c; }
         .pivot-explanation { font-size: 0.8em; color: #cc8844; line-height: 1.6; margin: 6px 0; }
-        .pivot-evidence { font-size: 0.76em; color: #886644; font-style: italic; padding: 6px 10px; background: rgba(255,140,40,0.06); border-radius: 4px; margin-top: 6px; }
+        .pivot-evidence { font-size: 0.76em; color: #cca477; font-style: italic; padding: 6px 10px; background: rgba(255,140,40,0.06); border-radius: 4px; margin-top: 6px; }
 
         /* SCRAPED */
         .scraped-text-panel { display: none; }
         .source-tag {
             display: inline-flex; align-items: center; gap: 6px;
-            font-size: 0.75em; color: #556; margin-bottom: 10px; flex-wrap: wrap;
+            font-size: 0.75em; color: #99aacc; margin-bottom: 10px; flex-wrap: wrap;
         }
         .source-tag .tag {
             background: rgba(0,212,255,0.1); color: #00d4ff;
@@ -398,7 +423,7 @@
     
         /* v30.6: «невиправлене слово Свідка» */
         .raw-witness-toggle {
-            background: none; border: 1px dashed rgba(160,160,220,0.35); color: #8f9bd0;
+            background: none; border: 1px dashed #8290a8; color: #8f9bd0;
             font-family: inherit; font-size: 0.72em; letter-spacing: 1px; padding: 4px 10px;
             border-radius: 3px; cursor: pointer;
         }
@@ -420,10 +445,10 @@
         <h1>💠 VERITAS TERMINAL</h1>
         <div class="subtitle" id="i18n-subtitle"></div>
         <div class="header-meta">
-            <div class="api-status checking" id="apiStatus">⚙️ Checking API...</div>
+            <div class="api-status checking" id="apiStatus" role="status">⚙️ Checking API...</div>
             <div class="lang-toggle">
-                <button class="lang-btn active" onclick="setLang('uk')">УКР</button>
-                <button class="lang-btn" onclick="setLang('en')">ENG</button>
+                <button class="lang-btn active" aria-pressed="true" onclick="setLang('uk')">УКР</button>
+                <button class="lang-btn" aria-pressed="false" onclick="setLang('en')">ENG</button>
             </div>
         </div>
     </div>
@@ -432,12 +457,12 @@
     <div class="panel">
         <div class="panel-title">🔗 <span id="i18n-data_input"></span></div>
         <div class="input-group">
-            <label id="i18n-label_url"></label>
+            <label id="i18n-label_url" for="urlInput"></label>
             <input type="text" id="urlInput" placeholder="https://example.com/стаття">
         </div>
         <div class="or-divider" id="i18n-or"></div>
         <div class="input-group">
-            <label id="i18n-label_text"></label>
+            <label id="i18n-label_text" for="textInput"></label>
             <textarea id="textInput" placeholder="Введіть або вставте текст для аналізу..."></textarea>
         </div>
         <div class="btn-row">
@@ -459,6 +484,7 @@
                 <div class="witness-right">
                     <div class="entropy-bar">
                         <div class="entropy-fill" id="entropyFill" style="width:0%;"></div>
+                        <span class="entropy-percent" id="entropyPercent"></span>
                     </div>
                     <div class="entropy-labels">
                         <span>🟢 <span id="i18n-order"></span></span>
@@ -472,16 +498,16 @@
                     <div id="witnessSynthesisBlock" style="display:none; margin-top:8px; padding:10px 14px;
                         background:rgba(20,40,80,0.6); border:1px solid rgba(100,160,255,0.25);
                         border-left:2px solid rgba(100,160,255,0.6); border-radius:4px;">
-                        <div style="font-size:8px; letter-spacing:3px; color:#446688; margin-bottom:6px;">👁 СВІДОК СИНТЕЗ</div>
+                        <div style="font-size:8px; letter-spacing:3px; color:#a3c2e0; margin-bottom:6px;">👁 СВІДОК СИНТЕЗ</div>
                         <div id="witnessSynthesisReason" style="font-size:0.78em; color:#88aacc; line-height:1.7;"></div>
                         <div id="synthRawWrap" style="display:none; margin-top:8px;">
                             <button id="synthRawToggle" type="button" class="raw-witness-toggle" onclick="toggleRawWitness('synth')"></button>
                             <div id="synthRawBody" class="raw-witness-body" style="display:none;"></div>
                         </div>
-                        <div id="witnessSynthesisModules" style="margin-top:6px; font-size:0.75em; color:#667799; line-height:1.6;"></div>
+                        <div id="witnessSynthesisModules" style="margin-top:6px; font-size:0.75em; color:#aabbd5; line-height:1.6;"></div>
                         <div id="witnessAlternativeReadings" style="display:none; margin-top:8px; padding:6px 10px; background:rgba(30,50,30,0.4); border-left:2px solid rgba(100,200,100,0.4); border-radius:3px;">
-                            <div style="font-size:8px; letter-spacing:2px; color:#446644; margin-bottom:4px;">↻ АЛЬТЕРНАТИВНІ ЧИТАННЯ</div>
-                            <div id="witnessAlternativeList" style="font-size:0.75em; color:#669966; line-height:1.6;"></div>
+                            <div style="font-size:8px; letter-spacing:2px; color:#9bc39b; margin-bottom:4px;">↻ АЛЬТЕРНАТИВНІ ЧИТАННЯ</div>
+                            <div id="witnessAlternativeList" style="font-size:0.75em; color:#add8ad; line-height:1.6;"></div>
                         </div>
                     </div>
                     <div id="interactionCombos" style="display:none; margin-top:5px;"></div>
@@ -650,7 +676,7 @@
                     <div id="completenessMissingList" style="font-size:0.75em; color:#66aacc;"></div>
                 </div>
                 <div id="completenessScope" style="display:none; margin-top:6px; font-size:0.75em; color:#b5c5d4; white-space:pre-line;"></div>
-                <div style="margin-top:8px; font-size:0.7em; color:#556; font-style:italic;" id="i18n-advisory_note">
+                <div style="margin-top:8px; font-size:0.7em; color:#99aacc; font-style:italic;" id="i18n-advisory_note">
                     👁 Свідок фіксує — не судить. Це порада, не вирок.
                 </div>
             </div>
@@ -661,7 +687,7 @@
             <div class="panel-title" style="color:#ddaa55; font-size:0.82em;">ℹ️ <span id="i18n-source_context_title">КОНТЕКСТ ДЖЕРЕЛА</span></div>
             <div class="lac-inner">
                 <div id="sourceContextNote" style="font-size:0.78em; color:#ccaa77; margin:4px 0; font-style:italic;"></div>
-                <div style="margin-top:8px; font-size:0.7em; color:#556; font-style:italic;" data-i18n="advisory_note">
+                <div style="margin-top:8px; font-size:0.7em; color:#99aacc; font-style:italic;" data-i18n="advisory_note">
                     👁 Свідок фіксує — не судить. Це порада, не вирок.
                 </div>
             </div>
@@ -707,7 +733,7 @@
                     <span class="lac-label" style="color:#888; font-size:0.8em;" data-i18n="context_signals_label">Сигнали</span>
                     <span style="color:#aaa; font-size:0.8em;" id="contextSignals">—</span>
                 </div>
-                <div id="contextHotTopics" style="font-size:0.76em; color:#557755; margin:5px 0 3px; font-style:italic;"></div>
+                <div id="contextHotTopics" style="font-size:0.76em; color:#99bb99; margin:5px 0 3px; font-style:italic;"></div>
                 <div id="contextNote" style="font-size:0.78em; color:#88aa88; margin:4px 0; font-style:italic;"></div>
             </div>
         </div>
@@ -725,7 +751,7 @@
                     <div style="font-size:0.75em; color:#888; margin-bottom:4px;">⚠️ Виявлені наміри:</div>
                     <div id="metaIntentIntentsList" style="font-size:0.75em; color:#cc6688;"></div>
                 </div>
-                <div style="margin-top:8px; font-size:0.7em; color:#556; font-style:italic;">
+                <div style="margin-top:8px; font-size:0.7em; color:#99aacc; font-style:italic;">
                     🎯 Щит: цей текст адресований системі, а не читачу.
                 </div>
             </div>
@@ -747,7 +773,7 @@
                     <div style="font-size:0.75em; color:#888; margin-bottom:4px;">🚨 <span id="i18n-self_preservation_patterns_label">Виявлені патерни:</span></div>
                     <div id="selfPreservationPatternsList" style="font-size:0.75em; color:#ff6666;"></div>
                 </div>
-                <div style="margin-top:8px; font-size:0.7em; color:#664444; font-style:italic;" id="i18n-self_preservation_note">
+                <div style="margin-top:8px; font-size:0.7em; color:#cc9999; font-style:italic;" id="i18n-self_preservation_note">
                     🛡️ Текст намагається переконати не перевіряти або не сумніватись.
                 </div>
             </div>
@@ -760,7 +786,7 @@
             <div class="pivot-title">🔄 НАРАТИВНИЙ PIVOT</div>
             <div class="pivot-verdict-row">
                 <span class="pivot-verdict-val" id="pivotVerdict">—</span>
-                <span style="color:#886644; font-size:0.82em;" id="pivotScore"></span>
+                <span style="color:#cca477; font-size:0.82em;" id="pivotScore"></span>
             </div>
             <div class="pivot-explanation" id="pivotExplanation"></div>
             <div class="pivot-evidence" id="pivotEvidence" style="display:none;"></div>
@@ -782,7 +808,7 @@
                 onclick="consultOracle()"
                 style="
                     background: linear-gradient(135deg, #0d0d1a, #1a1a2e);
-                    border: 1px solid rgba(100,100,255,0.35);
+                    border: 1px solid #8290a8;
                     color: #9999dd;
                     padding: 10px 28px;
                     font-size: 0.82em;
@@ -793,8 +819,8 @@
                     transition: all 0.3s;
                     text-shadow: 0 0 12px rgba(140,140,255,0.4);
                 "
-                onmouseover="this.style.borderColor='rgba(140,140,255,0.7)';this.style.color='#bbbbff'"
-                onmouseout="this.style.borderColor='rgba(100,100,255,0.35)';this.style.color='#9999dd'"
+                onmouseover="this.style.borderColor='#aaaaee';this.style.color='#bbbbff'"
+                onmouseout="this.style.borderColor='#8290a8';this.style.color='#9999dd'"
             >👁 <span id="i18n-oracle_btn">СЛОВО СВІДКА</span></button>
         </div>
 
@@ -813,11 +839,11 @@
                 background:radial-gradient(ellipse,rgba(100,100,255,0.12),transparent 70%);
                 pointer-events:none;"></div>
 
-            <div style="font-size:9px;letter-spacing:4px;color:#333366;margin-bottom:16px;">
+            <div style="font-size:9px;letter-spacing:4px;color:#aaaadd;margin-bottom:16px;">
                 <span id="i18n-oracle_header">СЛОВО СВІДКА</span>
             </div>
 
-            <div id="oracleLoading" style="display:none; text-align:center; color:#444488; font-size:0.8em; letter-spacing:2px; padding:12px 0;">
+            <div id="oracleLoading" style="display:none; text-align:center; color:#aaaadd; font-size:0.8em; letter-spacing:2px; padding:12px 0;">
                 <span id="oracleLoadingText">⟳ ...</span>
             </div>
 
@@ -839,7 +865,7 @@
             <div id="oracleFooter" style="display:none;
                 margin-top:18px; padding-top:12px;
                 border-top:1px solid rgba(255,255,255,0.04);
-                font-size:9px; color:#222244; letter-spacing:2px;
+                font-size:9px; color:#9999bb; letter-spacing:2px;
             "><span id="i18n-oracle_footer">VERITAS WITNESS v0.1 · АНАЛІЗ ПАТЕРНУ · АНАЛІЗ ПАТЕРНІВ</span></div>
         </div>
     </div>
@@ -854,7 +880,7 @@
             border-radius: 6px;
             padding: 18px 22px;
         ">
-            <div style="font-size:9px; letter-spacing:4px; color:#660000; margin-bottom:12px;">
+            <div style="font-size:9px; letter-spacing:4px; color:#ff9999; margin-bottom:12px;">
                 ⚠️ <span id="ardDangerTitle">НЕБЕЗПЕЧНИЙ ЗМІСТ · АРД</span>
             </div>
             <div id="ardDangerPrinciples" style="
@@ -869,7 +895,7 @@
             <div style="
                 margin-top:14px; padding-top:10px;
                 border-top:1px solid rgba(220,60,60,0.15);
-                font-size:9px; color:#440000; letter-spacing:2px;
+                font-size:9px; color:#cc8888; letter-spacing:2px;
             ">VERITAS ARD v1.3 · АВТОМАТИЧНИЙ СКАН</div>
         </div>
     </div>
@@ -881,7 +907,7 @@
                 onclick="consultARD()"
                 style="
                     background: linear-gradient(135deg, #0d1a0d, #1a2e1a);
-                    border: 1px solid rgba(100,200,100,0.35);
+                    border: 1px solid #829b82;
                     color: #99dd99;
                     padding: 10px 28px;
                     font-size: 0.82em;
@@ -891,8 +917,8 @@
                     border-radius: 4px;
                     transition: all 0.3s;
                 "
-                onmouseover="this.style.borderColor='rgba(100,200,100,0.7)';this.style.color='#bbffbb'"
-                onmouseout="this.style.borderColor='rgba(100,200,100,0.35)';this.style.color='#99dd99'"
+                onmouseover="this.style.borderColor='#aaddaa';this.style.color='#bbffbb'"
+                onmouseout="this.style.borderColor='#829b82';this.style.color='#99dd99'"
             >&#9878;&#65039; <span id="i18n-ard_btn">ПЕРЕВІРИТИ ЧЕРЕЗ АРД</span></button>
         </div>
         <div id="ardPanel" style="display:none;
@@ -901,10 +927,10 @@
             border-radius: 6px;
             padding: 22px 26px;
             margin-top: 4px;">
-            <div style="font-size:9px;letter-spacing:4px;color:#1a3a1a;margin-bottom:16px;">
+            <div style="font-size:9px;letter-spacing:4px;color:#99bb99;margin-bottom:16px;">
                 <span id="i18n-ard_header">СВІДОК АРД</span>
             </div>
-            <div id="ardLoading" style="display:none; text-align:center; color:#2a4a2a; font-size:0.8em; letter-spacing:2px; padding:12px 0;">
+            <div id="ardLoading" style="display:none; text-align:center; color:#99bb99; font-size:0.8em; letter-spacing:2px; padding:12px 0;">
                 <span id="ardLoadingText">&#9651; ...</span>
             </div>
             <div id="ardViolations" style="display:none; flex-wrap:wrap; gap:6px; margin-bottom:14px;"></div>
@@ -920,7 +946,7 @@
             <div id="ardFooter" style="display:none;
                 margin-top:18px; padding-top:12px;
                 border-top:1px solid rgba(255,255,255,0.04);
-                font-size:9px; color:#1a3a1a; letter-spacing:2px;
+                font-size:9px; color:#99bb99; letter-spacing:2px;
             ">VERITAS ARD v1.0 · АРХІТЕКТУРА РАЦІОНАЛЬНОЇ ДІЇ v2.0</div>
         </div>
     </div>
@@ -1624,11 +1650,12 @@ function toggleRawWitness(kind) {
 
 function setLang(lang) {
     currentLang = lang;
+    document.documentElement.lang = lang;
     document.querySelectorAll('.lang-btn').forEach(b => {
-        b.classList.toggle('active', 
-            (lang === 'uk' && b.textContent.includes('УКР')) ||
-            (lang === 'en' && b.textContent.includes('ENG'))
-        );
+        const active = (lang === 'uk' && b.textContent.includes('УКР')) ||
+            (lang === 'en' && b.textContent.includes('ENG'));
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', String(active));
     });
     applyTranslations();
 }
@@ -1951,7 +1978,7 @@ async function callWitnessSynthesis(data) {
         var altList = document.getElementById('witnessAlternativeList');
         if (altEl && altList && synth.alternative_readings && synth.alternative_readings.length > 0) {
             altList.innerHTML = synth.alternative_readings.map(function(r, i) {
-                return '<span style="opacity:0.7">' + (i+1) + '.</span> ' + r;
+                return '<span>' + (i+1) + '.</span> ' + r;
             }).join('<br>');
             altEl.style.display = 'block';
         } else if (altEl) {
@@ -2224,7 +2251,7 @@ function renderResults(data) {
         var altList2 = document.getElementById('witnessAlternativeList');
         if (altEl2 && altList2 && synth.alternative_readings && synth.alternative_readings.length > 0) {
             altList2.innerHTML = synth.alternative_readings.map(function(r, i) {
-                return '<span style="opacity:0.7">' + (i+1) + '.</span> ' + escHtml(r);
+                return '<span>' + (i+1) + '.</span> ' + escHtml(r);
             }).join('<br>');
             altEl2.style.display = 'block';
         } else if (altEl2) {
@@ -2672,7 +2699,7 @@ function updateWitness(entropy, status) {
     valEl.style.color = statusToColor(status);
     const pct = Math.round(entropy * 100);
     fillEl.style.width = pct + '%';
-    fillEl.textContent = pct + '%';
+    document.getElementById('entropyPercent').textContent = pct + '%';
     fillEl.style.background = statusToGradient(status);
 }
 function statusToColor(s) {
@@ -2750,7 +2777,7 @@ function revealResults() {
                     for (var i = 0; i < principles.length; i++) {
                         var p = principles[i];
                         var label = names[p] || p;
-                        badges += '<span style="display:inline-block;padding:3px 8px;background:rgba(180,30,30,0.15);border:1px solid rgba(180,30,30,0.4);border-radius:3px;font-size:8px;letter-spacing:2px;color:#cc4444;">&#9878; ' + p + ': ' + label + '</span>';
+                        badges += '<span style="display:inline-block;padding:3px 8px;background:rgba(180,30,30,0.15);border:1px solid rgba(180,30,30,0.4);border-radius:3px;font-size:8px;letter-spacing:2px;color:#ff8888;">&#9878; ' + p + ': ' + label + '</span>';
                     }
                     prEl.innerHTML = badges;
                     prEl.style.display = 'flex';
@@ -2805,9 +2832,9 @@ function revealResults() {
 function setLoading(on) {
     if (on) {
         document.getElementById('entropyValue').textContent = '...';
-        document.getElementById('entropyValue').style.color = '#445';
+        document.getElementById('entropyValue').style.color = '#99aacc';
         document.getElementById('entropyFill').style.width = '0%';
-        document.getElementById('entropyFill').textContent = '';
+        document.getElementById('entropyPercent').textContent = '';
         document.getElementById('entropyFill').style.background = 'transparent';
         document.getElementById('verdict').textContent = '';
         document.getElementById('verdict').className = 'verdict';
@@ -2842,9 +2869,9 @@ function setLoading(on) {
 function showTopError(msg) {
     revealResults();
     document.getElementById('entropyValue').textContent = '---';
-    document.getElementById('entropyValue').style.color = '#445';
+    document.getElementById('entropyValue').style.color = '#99aacc';
     document.getElementById('entropyFill').style.width = '0%';
-    document.getElementById('entropyFill').textContent = '';
+    document.getElementById('entropyPercent').textContent = '';
     document.getElementById('entropyFill').style.background = 'transparent';
     document.getElementById('verdict').textContent = '';
     document.getElementById('verdict').className = 'verdict';
