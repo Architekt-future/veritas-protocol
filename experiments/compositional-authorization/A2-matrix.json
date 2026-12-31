@@ -1,0 +1,11 @@
+{
+  "ALLOW": 6156,
+  "BLOCK": 3240,
+  "UNKNOWN": 2268,
+  "complete_receipts": 2052,
+  "global_status_comparisons": 11664,
+  "incomplete_receipts": 4104,
+  "possible_history_checks": 72576,
+  "traces": 2916,
+  "transitions": 11664
+}
