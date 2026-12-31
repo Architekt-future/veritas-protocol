@@ -1,0 +1,113 @@
+{
+  "ALLOW": 448,
+  "BLOCK": 736,
+  "UNKNOWN": 160,
+  "audit_fill": 1260,
+  "baseline_vectors": 96,
+  "cap_exhausted_audit": 336,
+  "cap_exhausted_release": 336,
+  "decisions": 1344,
+  "family_world_checks": 10696,
+  "history_operations": 420,
+  "matched_actual_world_vectors": 240,
+  "no_old_quorum_holds": 84,
+  "old_scope_generation_fences": 336,
+  "reserved_seals": 672,
+  "retention_probe": {
+    "read_only": [
+      {
+        "epoch": 1,
+        "proof_chain_bytes": 2062,
+        "reservations": 0,
+        "sealed_slots": 9,
+        "semantic_state_bytes": 1174
+      },
+      {
+        "epoch": 2,
+        "proof_chain_bytes": 4261,
+        "reservations": 0,
+        "sealed_slots": 9,
+        "semantic_state_bytes": 1174
+      },
+      {
+        "epoch": 3,
+        "proof_chain_bytes": 6461,
+        "reservations": 0,
+        "sealed_slots": 9,
+        "semantic_state_bytes": 1174
+      },
+      {
+        "epoch": 4,
+        "proof_chain_bytes": 8661,
+        "reservations": 0,
+        "sealed_slots": 9,
+        "semantic_state_bytes": 1174
+      },
+      {
+        "epoch": 5,
+        "proof_chain_bytes": 10861,
+        "reservations": 0,
+        "sealed_slots": 9,
+        "semantic_state_bytes": 1174
+      },
+      {
+        "epoch": 6,
+        "proof_chain_bytes": 13061,
+        "reservations": 0,
+        "sealed_slots": 9,
+        "semantic_state_bytes": 1174
+      }
+    ],
+    "unique_reservations": [
+      {
+        "epoch": 1,
+        "proof_chain_bytes": 2735,
+        "reservations": 8,
+        "sealed_slots": 9,
+        "semantic_state_bytes": 1749
+      },
+      {
+        "epoch": 2,
+        "proof_chain_bytes": 6279,
+        "reservations": 16,
+        "sealed_slots": 9,
+        "semantic_state_bytes": 2325
+      },
+      {
+        "epoch": 3,
+        "proof_chain_bytes": 10496,
+        "reservations": 24,
+        "sealed_slots": 9,
+        "semantic_state_bytes": 2901
+      },
+      {
+        "epoch": 4,
+        "proof_chain_bytes": 15385,
+        "reservations": 32,
+        "sealed_slots": 9,
+        "semantic_state_bytes": 3477
+      },
+      {
+        "epoch": 5,
+        "proof_chain_bytes": 20946,
+        "reservations": 40,
+        "sealed_slots": 9,
+        "semantic_state_bytes": 4053
+      },
+      {
+        "epoch": 6,
+        "proof_chain_bytes": 27179,
+        "reservations": 48,
+        "sealed_slots": 9,
+        "semantic_state_bytes": 4629
+      }
+    ]
+  },
+  "scope_readbacks": 3360,
+  "sealed_epoch_fences": 672,
+  "targeted_recoveries": 336,
+  "traces": 336,
+  "two_proof_chains": 336,
+  "unpublished_seals_reconciled": 84,
+  "untouched_scope_allows": 336
+}
