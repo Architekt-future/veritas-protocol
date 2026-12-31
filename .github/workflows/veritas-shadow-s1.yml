@@ -1,11 +1,11 @@
 name: Veritas Shadow S1 synthetic container rehearsal
 on:
   push:
-    branches: [test/clio-shadow-s12-once-20261231]
+    branches: [test/clio-shadow-s13-once-20261231]
 permissions: {}
 jobs:
   s1:
-    if: github.repository == 'Architekt-future/veritas-protocol' && github.event.repository.private == false && github.run_attempt == 1 && github.event_name == 'push' && github.ref == 'refs/heads/test/clio-shadow-s12-once-20261231' && github.event.created == true && github.event.deleted == false && github.event.forced == false && github.event.before == '0000000000000000000000000000000000000000' && github.event.after == github.sha
+    if: github.repository == 'Architekt-future/veritas-protocol' && github.event.repository.private == false && github.run_attempt == 1 && github.event_name == 'push' && github.ref == 'refs/heads/test/clio-shadow-s13-once-20261231' && github.event.created == true && github.event.deleted == false && github.event.forced == false && github.event.before == '0000000000000000000000000000000000000000' && github.event.after == github.sha
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -24,7 +24,7 @@ jobs:
           ok=(re.fullmatch(r"[a-f0-9]{40}",sha) and p.get("created") is True
               and p.get("deleted") is False and p.get("forced") is False
               and p.get("before")=="0"*40 and p.get("after")==sha
-              and p.get("ref")=="refs/heads/test/clio-shadow-s12-once-20261231"
+              and p.get("ref")=="refs/heads/test/clio-shadow-s13-once-20261231"
               and p.get("repository",{}).get("full_name")=="Architekt-future/veritas-protocol"
               and p.get("repository",{}).get("private") is False)
           if not ok: raise SystemExit("push creation gate")
@@ -37,7 +37,7 @@ jobs:
           clean git -C "$tmp/git" init -q
           clean git -C "$tmp/git" fetch --no-tags --depth=2 -q https://github.com/Architekt-future/veritas-protocol.git "$GITHUB_SHA"
           test "$(clean git -C "$tmp/git" rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
-          payload=454a5db05b157295e8b8697ddda276e9d81ae163
+          payload=85725a98d09490465ee6b8c4ab00564c8ff92800
           test "$(clean git -C "$tmp/git" rev-parse FETCH_HEAD^)" = "$payload"
           test "$(clean git -C "$tmp/git" diff --name-only "$payload" FETCH_HEAD)" = .github/workflows/veritas-shadow-s1.yml
           clean git -C "$tmp/git" archive "$payload" experiments/compositional-authorization | tar -xf - -C "$tmp/export"
