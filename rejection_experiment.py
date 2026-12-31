@@ -76,7 +76,14 @@ def _plain(msg, code=200):
 def _authorized():
     tok = os.environ.get('EXPERIMENT_TOKEN', '')
     given = request.args.get('token', '') or request.headers.get('X-Experiment-Token', '')
-    return bool(tok) and hmac.compare_digest(tok, given)
+    allowed = bool(tok) and hmac.compare_digest(tok, given)
+    # Post-decision observation only; never supply a token or request to the observer.
+    try:
+        from shadow_auth_stream import observe_decision
+        observe_decision(allowed)
+    except Exception:
+        pass
+    return allowed
 
 
 def _text(msg):
