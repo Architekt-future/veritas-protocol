@@ -1,0 +1,77 @@
+{
+  "mode": "SYNTHETIC_SHADOW_S0",
+  "production_authority": false,
+  "reports": [
+    {
+      "allow": 4,
+      "block": 3,
+      "checks": 13,
+      "matches": 13,
+      "mismatches": 0,
+      "other": 5,
+      "readcert": 52,
+      "scenario": "canary",
+      "state_bytes": 19471,
+      "state_serializations": 13,
+      "status": "PASS",
+      "unknown": 1
+    },
+    {
+      "allow": 3,
+      "block": 3,
+      "checks": 14,
+      "matches": 14,
+      "mismatches": 0,
+      "other": 4,
+      "readcert": 76,
+      "scenario": "faults",
+      "state_bytes": 19396,
+      "state_serializations": 14,
+      "status": "PASS",
+      "unknown": 4
+    },
+    {
+      "allow": 64,
+      "block": 0,
+      "checks": 64,
+      "matches": 64,
+      "mismatches": 0,
+      "other": 0,
+      "readcert": 256,
+      "scenario": "unique64",
+      "state_bytes": 225873,
+      "state_serializations": 64,
+      "status": "PASS",
+      "unknown": 0
+    },
+    {
+      "allow": 256,
+      "block": 0,
+      "checks": 256,
+      "matches": 256,
+      "mismatches": 0,
+      "other": 0,
+      "readcert": 1024,
+      "scenario": "unique256",
+      "state_bytes": 2648474,
+      "state_serializations": 256,
+      "status": "PASS",
+      "unknown": 0
+    },
+    {
+      "allow": 64,
+      "block": 0,
+      "checks": 64,
+      "matches": 64,
+      "mismatches": 0,
+      "other": 0,
+      "readcert": 384,
+      "scenario": "restart64",
+      "state_bytes": 303010,
+      "state_serializations": 96,
+      "status": "PASS",
+      "unknown": 0
+    }
+  ],
+  "status": "PASS"
+}
