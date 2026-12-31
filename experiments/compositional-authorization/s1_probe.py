@@ -12,6 +12,9 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import s1_diagnostics as diag
+
 ROOT=Path("/source")
 CG=Path("/sys/fs/cgroup")
 MIB=1024*1024
@@ -24,27 +27,14 @@ def scalar(name): return int(reading(name))
 def counters(name): return {k:int(v) for k,v in (line.split() for line in reading(name).splitlines())}
 
 def unit_suite(root):
-    # Legacy A3 child Python -c imports guard_a2 relative to cwd.
-    # Run the suite in the pinned read-only source directory; all mutable
-    # state is still under TMPDIR. No new Python path or writable source.
-    code="""import sys,unittest,io,json,re
-root=sys.argv[1];sys.path.insert(0,root)
-r=unittest.TextTestRunner(stream=io.StringIO()).run(unittest.defaultTestLoader.discover(root))
-def names(xs):
-    ids=[]
-    for case,_ in xs[:8]:
-        case=getattr(case,'test_case',case)
-        x=case.id()
-        ids.append(x if re.fullmatch(r'[A-Za-z0-9_.]{1,120}',x) else 'unlisted_test')
-    return ids
-print(json.dumps({'tests':r.testsRun,'ok':r.wasSuccessful(),'failure_count':len(r.failures),'error_count':len(r.errors),'skip_count':len(r.skipped),'failures':names(r.failures),'errors':names(r.errors)}))
-sys.exit(0 if r.wasSuccessful() else 1)
-"""
-    run=subprocess.run([sys.executable,"-I","-B","-c",code,str(root)],cwd=root,
-                       env={**os.environ,"PYTHONDONTWRITEBYTECODE":"1"},capture_output=True,timeout=150)
-    try: result=json.loads(run.stdout.splitlines()[-1])
-    except (ValueError,IndexError): raise RuntimeError("unit_report_missing")
-    require(result["ok"]==(run.returncode==0),"unit_report_exit")
+    # Pinned read-only cwd fixes legacy A3 child imports.
+    run=subprocess.run([sys.executable,"-I","-B",str(root/"s1_diagnostics.py"),str(root)],
+                       cwd=root,env={**os.environ,"PYTHONDONTWRITEBYTECODE":"1"},
+                       capture_output=True,timeout=150)
+    try: result=diag.strict_json(run.stdout)
+    except ValueError: raise RuntimeError("unit_report_missing")
+    require(diag.valid(result,diag.frozen(root)),"unit_report_schema")
+    require((result.get("ok") is True)==(run.returncode==0),"unit_report_exit")
     return result
 
 def probe(host, report):
@@ -124,7 +114,7 @@ def probe(host, report):
     # Actual old + S01 suite. No raw stdout/diagnostics in public report.
     unit=unit_suite(ROOT)
     report["unit_diagnostic"]=unit
-    require(unit["ok"] and unit["tests"]==185 and unit["failure_count"]==0 and unit["error_count"]==0 and unit["skip_count"]==0,"unit_suite")
+    require(unit==diag.success(),"unit_suite")
     report["unit_tests"]=185
     expected=(ROOT/"S01-results.json").read_bytes()
     for _ in range(2):

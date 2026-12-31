@@ -7,24 +7,48 @@ import os
 from pathlib import Path
 import re
 import socket
+import selectors
 import subprocess
 import sys
 import tempfile
 import time
 
+sys.path.insert(0,str(Path(__file__).resolve().parent))
+import s1_diagnostics as diag
+
 IMAGE="docker.io/library/python@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2"
 DIGEST=IMAGE.split("@")[1]
 MIB=1024*1024
-EXTRA={"s1_host.py","s1_probe.py","S1-parent-manifest.json","S1.md","s1_unit.py"}
+EXTRA={"s1_host.py","s1_probe.py","S1-parent-manifest.json","S1.md","s1_unit.py","s1_diagnostics.py","S12-test-ids.json"}
 
 def require(ok, label):
     if not ok: raise RuntimeError(label)
-def cmd(*args,timeout=30,check=True):
-    p=subprocess.run(["docker",*args],capture_output=True,timeout=timeout)
+def bounded_run(args,timeout,limit):
+    """Bound retained stdout during capture, kill/reap CLI on limit or timeout."""
+    deadline=time.monotonic()+timeout
+    with subprocess.Popen(args,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL) as p:
+        try:
+            output=bytearray()
+            with selectors.DefaultSelector() as sel:
+                sel.register(p.stdout,selectors.EVENT_READ)
+                while True:
+                    remain=deadline-time.monotonic()
+                    if remain<=0 or not sel.select(remain):raise subprocess.TimeoutExpired(args,timeout)
+                    chunk=os.read(p.stdout.fileno(),min(65536,limit+1-len(output)))
+                    if not chunk:break
+                    output.extend(chunk)
+                    require(len(output)<=limit,"docker_output_limit")
+            remain=deadline-time.monotonic()
+            if remain<=0:raise subprocess.TimeoutExpired(args,timeout)
+            return subprocess.CompletedProcess(args,p.wait(timeout=remain),bytes(output))
+        finally:
+            if p.poll() is None:p.kill();p.wait()
+def cmd(*args,timeout=30,check=True,limit=262144):
+    p=bounded_run(["docker",*args],timeout,limit)
     if check and p.returncode: raise RuntimeError("docker_"+args[0])
     return p
 def obj(*args):
-    return json.loads(cmd(*args).stdout)
+    return diag.strict_json(cmd(*args).stdout)
 def inspect(cid):
     return obj("inspect",cid)[0]
 
@@ -32,7 +56,7 @@ def git_blob(data):
     return hashlib.sha1(f"blob {len(data)}\0".encode()+data).hexdigest()
 
 def validate_export(root):
-    m=json.loads((root/"S1-parent-manifest.json").read_text())
+    m=diag.strict_json((root/"S1-parent-manifest.json").read_text())
     require(len(m)==48 and set(m).isdisjoint(EXTRA),"manifest_size")
     require({p.name for p in root.iterdir()}==set(m)|EXTRA,"export_members")
     require(all(p.is_file() and not p.is_symlink() for p in root.iterdir()),"export_regular")
@@ -51,7 +75,8 @@ def config_ok(d,root,mem):
             and h["NanoCpus"]==10**9 and h["PidsLimit"]==32
             and h["PidMode"] in ("","private") and c["User"]=="65534:65534"
             and h["CapDrop"]==["ALL"] and not h.get("CapAdd")
-            and any(x in ("no-new-privileges","no-new-privileges=true") for x in h["SecurityOpt"])
+            and h["SecurityOpt"] in (["no-new-privileges"],["no-new-privileges=true"])
+            and all(not h.get(k) for k in ("DeviceRequests","DeviceCgroupRules","GroupAdd","VolumesFrom","Links","ExtraHosts","Dns"))
             and len(binds)==1 and binds[0]["Source"]==str(root) and binds[0]["Destination"]=="/source"
             and binds[0]["RW"] is False
             and all(m["Type"] in ("bind","tmpfs") and (m["Type"]!="tmpfs" or m["Destination"]=="/tmp") for m in mounts)
@@ -121,19 +146,19 @@ def lifetime(root,image_id,image_env,mode):
         return {"host_identities":len(ids),"live_after":0,"exit":code}
 
 BOOL_PROBE_KEYS=("nonroot_no_caps_seccomp","namespace_distinct","mounts_synthetic_host_canary_env","loopback_only_runner_canary_denied","tmpfs_enospc","pids_enforced","cpu_throttle_observed")
+PROBE_CONTROLS=frozenset("""cpu_child cpu_quota cpu_throttle_not_observed environment_keys ipv4_route kernel_limits network_interfaces pid_error pids_not_enforced privilege read_only_mount runner_listener_reachable scenario_replay scratch synthetic_host_canary tmpfs_error tmpfs_not_bounded uid unexpected_write unit_report_exit unit_report_missing unit_report_schema unit_suite write_error namespace_pid namespace_net namespace_mnt namespace_cgroup""".split())
+def probe_hold_reason(label):
+    return "probe_"+label if type(label) is str and label in PROBE_CONTROLS else "probe_hold"
+
 def safe_progress(q):
     # Fixed allowlist: only booleans, known kernel limits and bounded test IDs.
     if type(q) is not dict:return {}
     safe={k:True for k in BOOL_PROBE_KEYS if q.get(k) is True}
     limits={"memory_bytes":512*MIB,"swap_bytes":0,"pids":32,"cpus":1}
-    if q.get("kernel_cgroup_limits")==limits:safe["kernel_cgroup_limits"]=limits
+    if type(q.get("kernel_cgroup_limits")) is dict and q["kernel_cgroup_limits"]==limits and all(type(v) is int for v in q["kernel_cgroup_limits"].values()):safe["kernel_cgroup_limits"]=limits
     u=q.get("unit_diagnostic")
-    count_keys=("tests","failure_count","error_count","skip_count")
-    if type(u) is dict and set(u)==set(count_keys)|{"ok","failures","errors"}:
-        if (all(type(u[k]) is int and 0<=u[k]<=1000 for k in count_keys)
-            and type(u["ok"]) is bool
-            and all(type(u[k]) is list and len(u[k])<=8 and all(type(v) is str and re.fullmatch(r"[A-Za-z0-9_.]{1,120}",v) for v in u[k]) for k in ("failures","errors"))):
-            safe["unit_diagnostic"]=u
+    if diag.valid(u,diag.frozen(Path(__file__).resolve().parent)):
+        safe["unit_diagnostic"]=u
     return safe
 
 def run(root,report):
@@ -159,22 +184,23 @@ def run(root,report):
         args={"namespaces":{n:os.readlink("/proc/self/ns/"+n) for n in ("pid","net","mnt","cgroup")},
               "bridge_ip":gateway,"bridge_port":port,"canary_file":hostpath,"image_env_keys":sorted(env)}
         with sandbox(root,image_id,env,"probe",json.dumps(args,separators=(",",":"))) as cid:
-            p=cmd("start","-a",cid,timeout=280,check=False)
+            p=cmd("start","-a",cid,timeout=280,check=False,limit=4096)
             require(len(p.stdout)<=4096,"probe_report_size")
-            try: result=json.loads(p.stdout)
+            try: result=diag.strict_json(p.stdout)
             except ValueError: raise RuntimeError("probe_report_missing")
+            require(type(result) is dict,"probe_schema")
             if result.get("status")!="PASS":
                 report["probe_progress"]=safe_progress(result.get("progress"))
                 label=result.get("control","unknown")
-                raise RuntimeError("probe_"+label if isinstance(label,str) and re.fullmatch(r"[a-zA-Z0-9_]{1,60}",label) else "probe_hold")
+                raise RuntimeError(probe_hold_reason(label))
             require(p.returncode==0 and inspect(cid)["State"]["ExitCode"]==0,"probe_exit")
             expected_keys={"nonroot_no_caps_seccomp","namespace_distinct","mounts_synthetic_host_canary_env","loopback_only_runner_canary_denied","kernel_cgroup_limits","tmpfs_enospc","pids_enforced","cpu_throttle_observed","unit_diagnostic","unit_tests","scenario_checks","scenario_repeats","result_sha256","python","sqlite"}
             q=result["probe"]
             require(set(result)=={"status","probe"} and set(q)==expected_keys,"probe_schema")
             require(all(q[k] is True for k in ("nonroot_no_caps_seccomp","namespace_distinct","mounts_synthetic_host_canary_env","loopback_only_runner_canary_denied","tmpfs_enospc","pids_enforced","cpu_throttle_observed")),"probe_boolean")
-            require(safe_progress(q).get("unit_diagnostic")=={"tests":185,"ok":True,"failure_count":0,"error_count":0,"skip_count":0,"failures":[],"errors":[]},"probe_unit_diagnostic")
+            require(safe_progress(q).get("unit_diagnostic")==diag.success(),"probe_unit_diagnostic")
             require(q["unit_tests"]==185 and q["scenario_checks"]==411 and q["scenario_repeats"]==2 and q["result_sha256"]=="ef2f1e5f18d18dfdc06ea47005312ec6274e532ef969b6d77eebd9e5594f5fcb","probe_result")
-            require(q["kernel_cgroup_limits"]=={"memory_bytes":512*MIB,"swap_bytes":0,"pids":32,"cpus":1},"probe_limits")
+            require("kernel_cgroup_limits" in safe_progress(q),"probe_limits")
             require(all(isinstance(q[k],str) and re.fullmatch(r"[0-9.]+",q[k]) for k in ("python","sqlite")),"probe_versions")
             report["probe"]=q
     with sandbox(root,image_id,env,"memory",mem=64) as cid:
