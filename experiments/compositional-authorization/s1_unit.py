@@ -7,11 +7,12 @@ from pathlib import Path
 import tempfile
 import unittest
 import s1_host as h
+import s1_probe as p
 
 class Controller(unittest.TestCase):
     def config(self,root):
         return {"HostConfig":{"NetworkMode":"none","ReadonlyRootfs":True,"Privileged":False,"Init":True,
-                              "CgroupnsMode":"private","IpcMode":"none","Memory":512*h.MIB,"MemorySwap":512*h.MIB,
+                              "CgroupnsMode":"private","IpcMode":"private","ShmSize":8*h.MIB,"Memory":512*h.MIB,"MemorySwap":512*h.MIB,
                               "NanoCpus":10**9,"PidsLimit":32,"PidMode":"","CapDrop":["ALL"],"CapAdd":None,
                               "SecurityOpt":["no-new-privileges"],"Tmpfs":{"/tmp":"rw,noexec,nosuid,nodev,size=64m,mode=1777"},
                               "RestartPolicy":{"Name":"no"},"LogConfig":{"Type":"none"},"Devices":[],"PortBindings":{}},
@@ -27,6 +28,25 @@ class Controller(unittest.TestCase):
                     "Devices":[{}],"PublishAllPorts":True}.items():
             with self.subTest(key=k):
                 d=self.config(root);d["HostConfig"][k]=v;self.assertFalse(h.config_ok(d,root,512))
+    def test_private_shm_config(self):
+        root=Path("/scratch")
+        for key,val in (("IpcMode","none"),("IpcMode","shareable"),("IpcMode","host"),
+                        ("IpcMode","container:synthetic"),("ShmSize",0),("ShmSize",64*h.MIB)):
+            with self.subTest(key=key,val=val):
+                d=self.config(root);d["HostConfig"][key]=val
+                self.assertFalse(h.config_ok(d,root,512))
+        d=self.config(root);d["Mounts"].append({"Type":"bind","Source":"/dev/shm","Destination":"/dev/shm","RW":True})
+        self.assertFalse(h.config_ok(d,root,512))
+    def test_ipc_mount_and_positive(self):
+        good="42 41 0:99 / /dev/shm rw,nosuid,nodev,noexec - tmpfs shm rw,size=8192k"
+        self.assertTrue(p.shm_mount_ok(good))
+        for bad in (good.replace("tmpfs","ext4"),good.replace(",noexec",""),
+                    good.replace("rw,nosuid","ro,nosuid"),good+"\n"+good,
+                    good.replace("/dev/shm","/tmp")):
+            self.assertFalse(p.shm_mount_ok(bad))
+        p.ipc_positive()
+        self.assertTrue(h.safe_progress({"ipc_private_shm_semaphore":True})["ipc_private_shm_semaphore"])
+        self.assertEqual(h.probe_hold_reason("ipc_semaphore"),"probe_ipc_semaphore")
     def test_reject_writable_or_additional_mount(self):
         root=Path("/scratch");d=self.config(root);d["Mounts"][0]["RW"]=True
         self.assertFalse(h.config_ok(d,root,512))

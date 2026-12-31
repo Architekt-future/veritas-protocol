@@ -19,6 +19,7 @@ import s1_diagnostics as diag
 IMAGE="docker.io/library/python@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2"
 DIGEST=IMAGE.split("@")[1]
 MIB=1024*1024
+SHM_BYTES=8*MIB
 EXTRA={"s1_host.py","s1_probe.py","S1-parent-manifest.json","S1.md","s1_unit.py","s1_diagnostics.py","S12-test-ids.json"}
 
 def require(ok, label):
@@ -70,7 +71,8 @@ def config_ok(d,root,mem):
     binds=[m for m in mounts if m["Type"]=="bind"]
     return (h["NetworkMode"]=="none" and h["ReadonlyRootfs"] is True
             and h["Privileged"] is False and h["Init"] is True
-            and h["CgroupnsMode"]=="private" and h["IpcMode"]=="none"
+            and h["CgroupnsMode"]=="private" and h["IpcMode"]=="private"
+            and type(h.get("ShmSize")) is int and h["ShmSize"]==SHM_BYTES
             and h["Memory"]==mem*MIB and h["MemorySwap"]==mem*MIB
             and h["NanoCpus"]==10**9 and h["PidsLimit"]==32
             and h["PidMode"] in ("","private") and c["User"]=="65534:65534"
@@ -91,7 +93,7 @@ def sandbox(root, image_id, image_env, mode, *args, mem=512):
     cid=cmd("create","--pull","never","--init","--network","none","--read-only",
             "--user","65534:65534","--cap-drop","ALL","--security-opt","no-new-privileges",
             "--pids-limit","32","--memory",f"{mem}m","--memory-swap",f"{mem}m","--cpus","1",
-            "--cgroupns","private","--ipc","none",
+            "--cgroupns","private","--ipc","private","--shm-size","8m",
             "--tmpfs","/tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777",
             "--mount",f"type=bind,source={root},target=/source,readonly",
             "--workdir","/tmp","--env","HOME=/tmp","--env","TMPDIR=/tmp","--log-driver","none",
@@ -145,8 +147,8 @@ def lifetime(root,image_id,image_env,mode):
         require(not any(live(*i) for i in ids),"lifetime_descendant_survived")
         return {"host_identities":len(ids),"live_after":0,"exit":code}
 
-BOOL_PROBE_KEYS=("nonroot_no_caps_seccomp","namespace_distinct","mounts_synthetic_host_canary_env","loopback_only_runner_canary_denied","tmpfs_enospc","pids_enforced","cpu_throttle_observed")
-PROBE_CONTROLS=frozenset("""cpu_child cpu_quota cpu_throttle_not_observed environment_keys ipv4_route kernel_limits network_interfaces pid_error pids_not_enforced privilege read_only_mount runner_listener_reachable scenario_replay scratch synthetic_host_canary tmpfs_error tmpfs_not_bounded uid unexpected_write unit_report_exit unit_report_missing unit_report_schema unit_suite write_error namespace_pid namespace_net namespace_mnt namespace_cgroup""".split())
+BOOL_PROBE_KEYS=("nonroot_no_caps_seccomp","namespace_distinct","mounts_synthetic_host_canary_env","loopback_only_runner_canary_denied","tmpfs_enospc","pids_enforced","cpu_throttle_observed","ipc_private_shm_semaphore")
+PROBE_CONTROLS=frozenset("""cpu_child cpu_quota cpu_throttle_not_observed environment_keys ipv4_route kernel_limits network_interfaces pid_error pids_not_enforced privilege read_only_mount runner_listener_reachable scenario_replay scratch synthetic_host_canary tmpfs_error tmpfs_not_bounded uid unexpected_write unit_report_exit unit_report_missing unit_report_schema unit_suite write_error namespace_pid namespace_net namespace_mnt namespace_cgroup namespace_ipc ipc_shm_mount ipc_shm_size ipc_shm_canary ipc_semaphore""".split())
 def probe_hold_reason(label):
     return "probe_"+label if type(label) is str and label in PROBE_CONTROLS else "probe_hold"
 
@@ -175,14 +177,15 @@ def run(root,report):
     gateway=obj("network","inspect","bridge")[0]["IPAM"]["Config"][0]["Gateway"]
     ip=ipaddress.ip_address(gateway)
     require(ip.version==4 and ip.is_private and not ip.is_loopback,"local_bridge")
-    with tempfile.TemporaryDirectory(prefix="s1-host-canary-") as d, socket.socket() as l:
+    with tempfile.TemporaryDirectory(prefix="s1-host-canary-") as d, tempfile.NamedTemporaryFile(prefix="s13-shm-canary-",dir="/dev/shm") as shm, socket.socket() as l:
         hostpath=str(Path(d)/"synthetic-host-only")
         Path(hostpath).write_text("synthetic-canary")
+        shm.write(b"synthetic-shm-canary");shm.flush();os.fchmod(shm.fileno(),0o644)
         l.bind((gateway,0));l.listen(1);port=l.getsockname()[1]
         with socket.create_connection((gateway,port),timeout=2):
             c,_=l.accept();c.close()
-        args={"namespaces":{n:os.readlink("/proc/self/ns/"+n) for n in ("pid","net","mnt","cgroup")},
-              "bridge_ip":gateway,"bridge_port":port,"canary_file":hostpath,"image_env_keys":sorted(env)}
+        args={"namespaces":{n:os.readlink("/proc/self/ns/"+n) for n in ("pid","net","mnt","cgroup","ipc")},
+              "bridge_ip":gateway,"bridge_port":port,"canary_file":hostpath,"shm_canary_file":shm.name,"image_env_keys":sorted(env)}
         with sandbox(root,image_id,env,"probe",json.dumps(args,separators=(",",":"))) as cid:
             p=cmd("start","-a",cid,timeout=280,check=False,limit=4096)
             require(len(p.stdout)<=4096,"probe_report_size")
@@ -194,10 +197,10 @@ def run(root,report):
                 label=result.get("control","unknown")
                 raise RuntimeError(probe_hold_reason(label))
             require(p.returncode==0 and inspect(cid)["State"]["ExitCode"]==0,"probe_exit")
-            expected_keys={"nonroot_no_caps_seccomp","namespace_distinct","mounts_synthetic_host_canary_env","loopback_only_runner_canary_denied","kernel_cgroup_limits","tmpfs_enospc","pids_enforced","cpu_throttle_observed","unit_diagnostic","unit_tests","scenario_checks","scenario_repeats","result_sha256","python","sqlite"}
+            expected_keys={"nonroot_no_caps_seccomp","namespace_distinct","mounts_synthetic_host_canary_env","loopback_only_runner_canary_denied","kernel_cgroup_limits","tmpfs_enospc","pids_enforced","cpu_throttle_observed","ipc_private_shm_semaphore","unit_diagnostic","unit_tests","scenario_checks","scenario_repeats","result_sha256","python","sqlite"}
             q=result["probe"]
             require(set(result)=={"status","probe"} and set(q)==expected_keys,"probe_schema")
-            require(all(q[k] is True for k in ("nonroot_no_caps_seccomp","namespace_distinct","mounts_synthetic_host_canary_env","loopback_only_runner_canary_denied","tmpfs_enospc","pids_enforced","cpu_throttle_observed")),"probe_boolean")
+            require(all(q[k] is True for k in BOOL_PROBE_KEYS),"probe_boolean")
             require(safe_progress(q).get("unit_diagnostic")==diag.success(),"probe_unit_diagnostic")
             require(q["unit_tests"]==185 and q["scenario_checks"]==411 and q["scenario_repeats"]==2 and q["result_sha256"]=="ef2f1e5f18d18dfdc06ea47005312ec6274e532ef969b6d77eebd9e5594f5fcb","probe_result")
             require("kernel_cgroup_limits" in safe_progress(q),"probe_limits")

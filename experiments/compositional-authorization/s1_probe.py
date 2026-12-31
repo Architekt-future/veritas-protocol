@@ -2,6 +2,7 @@
 import errno
 import hashlib
 import io
+import multiprocessing as mp
 import json
 import os
 from pathlib import Path
@@ -18,6 +19,7 @@ import s1_diagnostics as diag
 ROOT=Path("/source")
 CG=Path("/sys/fs/cgroup")
 MIB=1024*1024
+SHM_BYTES=8*MIB
 
 def require(ok, label):
     if not ok: raise RuntimeError(label)
@@ -37,12 +39,49 @@ def unit_suite(root):
     require((result.get("ok") is True)==(run.returncode==0),"unit_report_exit")
     return result
 
+def shm_mount_ok(mountinfo):
+    # The Docker-managed private shm must be a single tmpfs mount; no host bind.
+    matches=[]
+    for line in mountinfo.splitlines():
+        try:
+            left,right=line.split(" - ",1)
+            fields=left.split();fs=right.split()
+            if fields[4]=="/dev/shm":
+                matches.append(fs[0]=="tmpfs" and {"rw","nosuid","nodev","noexec"}<=set(fields[5].split(",")))
+        except (ValueError,IndexError):
+            return False
+    return matches==[True]
+
+def ipc_positive():
+    # The same spawn-context IPC primitives used by the frozen A1 test.
+    # No external process, named secret, IPC sharing or unbounded allocation.
+    ctx=mp.get_context("spawn")
+    gate=ctx.Event()
+    q=ctx.Queue()
+    try:
+        require(not gate.is_set(),"ipc_semaphore")
+        gate.set();require(gate.wait(.5),"ipc_semaphore")
+        q.put("synthetic-ipc",timeout=1)
+        require(q.get(timeout=1)=="synthetic-ipc","ipc_semaphore")
+    finally:
+        q.close();q.join_thread()
+
+def ipc_preflight(host):
+    require(shm_mount_ok(Path("/proc/self/mountinfo").read_text()),"ipc_shm_mount")
+    st=os.statvfs("/dev/shm")
+    require(st.f_frsize*st.f_blocks==SHM_BYTES,"ipc_shm_size")
+    require(not Path(host["shm_canary_file"]).exists(),"ipc_shm_canary")
+    try:
+        ipc_positive()
+    except Exception:
+        raise RuntimeError("ipc_semaphore") from None
+
 def probe(host, report):
     require(os.getuid()==os.getgid()==65534,"uid")
     status=dict(line.split(":",1) for line in Path("/proc/self/status").read_text().splitlines() if ":" in line)
     require(status["NoNewPrivs"].strip()=="1" and status["Seccomp"].strip()=="2" and all(int(status[k].strip(),16)==0 for k in ("CapEff","CapPrm","CapBnd")),"privilege")
     report["nonroot_no_caps_seccomp"]=True
-    for ns in ("pid","net","mnt","cgroup"):
+    for ns in ("pid","net","mnt","cgroup","ipc"):
         require(os.readlink("/proc/self/ns/"+ns)!=host["namespaces"][ns],"namespace_"+ns)
     report["namespace_distinct"]=True
     require(os.statvfs("/").f_flag&os.ST_RDONLY and os.statvfs(ROOT).f_flag&os.ST_RDONLY,"read_only_mount")
@@ -111,6 +150,8 @@ def probe(host, report):
             if p.poll() is None: p.kill()
         for p in children: p.wait(timeout=3)
     report["cpu_throttle_observed"]=True
+    ipc_preflight(host)
+    report["ipc_private_shm_semaphore"]=True
     # Actual old + S01 suite. No raw stdout/diagnostics in public report.
     unit=unit_suite(ROOT)
     report["unit_diagnostic"]=unit
