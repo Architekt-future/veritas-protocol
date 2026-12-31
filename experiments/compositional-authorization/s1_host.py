@@ -120,6 +120,22 @@ def lifetime(root,image_id,image_env,mode):
         require(not any(live(*i) for i in ids),"lifetime_descendant_survived")
         return {"host_identities":len(ids),"live_after":0,"exit":code}
 
+BOOL_PROBE_KEYS=("nonroot_no_caps_seccomp","namespace_distinct","mounts_synthetic_host_canary_env","loopback_only_runner_canary_denied","tmpfs_enospc","pids_enforced","cpu_throttle_observed")
+def safe_progress(q):
+    # Fixed allowlist: only booleans, known kernel limits and bounded test IDs.
+    if type(q) is not dict:return {}
+    safe={k:True for k in BOOL_PROBE_KEYS if q.get(k) is True}
+    limits={"memory_bytes":512*MIB,"swap_bytes":0,"pids":32,"cpus":1}
+    if q.get("kernel_cgroup_limits")==limits:safe["kernel_cgroup_limits"]=limits
+    u=q.get("unit_diagnostic")
+    count_keys=("tests","failure_count","error_count","skip_count")
+    if type(u) is dict and set(u)==set(count_keys)|{"ok","failures","errors"}:
+        if (all(type(u[k]) is int and 0<=u[k]<=1000 for k in count_keys)
+            and type(u["ok"]) is bool
+            and all(type(u[k]) is list and len(u[k])<=8 and all(type(v) is str and re.fullmatch(r"[A-Za-z0-9_.]{1,120}",v) for v in u[k]) for k in ("failures","errors"))):
+            safe["unit_diagnostic"]=u
+    return safe
+
 def run(root,report):
     report["parent_files"]=validate_export(root)
     # Anonymous public pull, official index digest selected in advance. No
@@ -148,13 +164,15 @@ def run(root,report):
             try: result=json.loads(p.stdout)
             except ValueError: raise RuntimeError("probe_report_missing")
             if result.get("status")!="PASS":
+                report["probe_progress"]=safe_progress(result.get("progress"))
                 label=result.get("control","unknown")
                 raise RuntimeError("probe_"+label if isinstance(label,str) and re.fullmatch(r"[a-zA-Z0-9_]{1,60}",label) else "probe_hold")
             require(p.returncode==0 and inspect(cid)["State"]["ExitCode"]==0,"probe_exit")
-            expected_keys={"nonroot_no_caps_seccomp","namespace_distinct","mounts_synthetic_host_canary_env","loopback_only_runner_canary_denied","kernel_cgroup_limits","tmpfs_enospc","pids_enforced","cpu_throttle_observed","unit_tests","scenario_checks","scenario_repeats","result_sha256","python","sqlite"}
+            expected_keys={"nonroot_no_caps_seccomp","namespace_distinct","mounts_synthetic_host_canary_env","loopback_only_runner_canary_denied","kernel_cgroup_limits","tmpfs_enospc","pids_enforced","cpu_throttle_observed","unit_diagnostic","unit_tests","scenario_checks","scenario_repeats","result_sha256","python","sqlite"}
             q=result["probe"]
             require(set(result)=={"status","probe"} and set(q)==expected_keys,"probe_schema")
             require(all(q[k] is True for k in ("nonroot_no_caps_seccomp","namespace_distinct","mounts_synthetic_host_canary_env","loopback_only_runner_canary_denied","tmpfs_enospc","pids_enforced","cpu_throttle_observed")),"probe_boolean")
+            require(safe_progress(q).get("unit_diagnostic")=={"tests":185,"ok":True,"failure_count":0,"error_count":0,"skip_count":0,"failures":[],"errors":[]},"probe_unit_diagnostic")
             require(q["unit_tests"]==185 and q["scenario_checks"]==411 and q["scenario_repeats"]==2 and q["result_sha256"]=="ef2f1e5f18d18dfdc06ea47005312ec6274e532ef969b6d77eebd9e5594f5fcb","probe_result")
             require(q["kernel_cgroup_limits"]=={"memory_bytes":512*MIB,"swap_bytes":0,"pids":32,"cpus":1},"probe_limits")
             require(all(isinstance(q[k],str) and re.fullmatch(r"[0-9.]+",q[k]) for k in ("python","sqlite")),"probe_versions")

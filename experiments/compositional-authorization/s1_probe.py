@@ -23,8 +23,31 @@ def reading(name): return (CG/name).read_text().strip()
 def scalar(name): return int(reading(name))
 def counters(name): return {k:int(v) for k,v in (line.split() for line in reading(name).splitlines())}
 
-def probe(host):
-    report={}
+def unit_suite(root):
+    # Legacy A3 child Python -c imports guard_a2 relative to cwd.
+    # Run the suite in the pinned read-only source directory; all mutable
+    # state is still under TMPDIR. No new Python path or writable source.
+    code="""import sys,unittest,io,json,re
+root=sys.argv[1];sys.path.insert(0,root)
+r=unittest.TextTestRunner(stream=io.StringIO()).run(unittest.defaultTestLoader.discover(root))
+def names(xs):
+    ids=[]
+    for case,_ in xs[:8]:
+        case=getattr(case,'test_case',case)
+        x=case.id()
+        ids.append(x if re.fullmatch(r'[A-Za-z0-9_.]{1,120}',x) else 'unlisted_test')
+    return ids
+print(json.dumps({'tests':r.testsRun,'ok':r.wasSuccessful(),'failure_count':len(r.failures),'error_count':len(r.errors),'skip_count':len(r.skipped),'failures':names(r.failures),'errors':names(r.errors)}))
+sys.exit(0 if r.wasSuccessful() else 1)
+"""
+    run=subprocess.run([sys.executable,"-I","-B","-c",code,str(root)],cwd=root,
+                       env={**os.environ,"PYTHONDONTWRITEBYTECODE":"1"},capture_output=True,timeout=150)
+    try: result=json.loads(run.stdout.splitlines()[-1])
+    except (ValueError,IndexError): raise RuntimeError("unit_report_missing")
+    require(result["ok"]==(run.returncode==0),"unit_report_exit")
+    return result
+
+def probe(host, report):
     require(os.getuid()==os.getgid()==65534,"uid")
     status=dict(line.split(":",1) for line in Path("/proc/self/status").read_text().splitlines() if ":" in line)
     require(status["NoNewPrivs"].strip()=="1" and status["Seccomp"].strip()=="2" and all(int(status[k].strip(),16)==0 for k in ("CapEff","CapPrm","CapBnd")),"privilege")
@@ -99,13 +122,9 @@ def probe(host):
         for p in children: p.wait(timeout=3)
     report["cpu_throttle_observed"]=True
     # Actual old + S01 suite. No raw stdout/diagnostics in public report.
-    code=("import sys,unittest,io,json;sys.path.insert(0,'/source');"
-          "r=unittest.TextTestRunner(stream=io.StringIO()).run(unittest.defaultTestLoader.discover('/source'));"
-          "print(json.dumps({'tests':r.testsRun,'ok':r.wasSuccessful()}));sys.exit(0 if r.wasSuccessful() else 1)")
-    run=subprocess.run([sys.executable,"-I","-B","-c",code],capture_output=True,timeout=150)
-    # A1 tests may print one aggregate line; parse only last JSON.
-    unit=json.loads(run.stdout.splitlines()[-1])
-    require(run.returncode==0 and unit=={"tests":185,"ok":True},"unit_suite")
+    unit=unit_suite(ROOT)
+    report["unit_diagnostic"]=unit
+    require(unit["ok"] and unit["tests"]==185 and unit["failure_count"]==0 and unit["error_count"]==0 and unit["skip_count"]==0,"unit_suite")
     report["unit_tests"]=185
     expected=(ROOT/"S01-results.json").read_bytes()
     for _ in range(2):
@@ -160,13 +179,14 @@ def kill_supervisor():
 def main():
     mode=sys.argv[1]
     if mode=="probe":
+        progress={}
         try:
-            r=probe(json.loads(sys.argv[2]))
+            r=probe(json.loads(sys.argv[2]),progress)
             print(json.dumps({"status":"PASS","probe":r},sort_keys=True));return 0
         except Exception as e:
             # Only a fixed control label or exception type, no raw traceback.
             label=str(e) if type(e) is RuntimeError else type(e).__name__
-            print(json.dumps({"status":"HOLD","control":label}));return 1
+            print(json.dumps({"status":"HOLD","control":label,"progress":progress}));return 1
     if mode=="lifetime": lifetime()
     elif mode=="descendant": descendant(sys.argv[2])
     elif mode=="kill-supervisor": kill_supervisor()

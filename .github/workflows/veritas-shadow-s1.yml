@@ -1,11 +1,11 @@
 name: Veritas Shadow S1 synthetic container rehearsal
 on:
   push:
-    branches: [test/clio-shadow-s1-oneshot-20261231]
+    branches: [test/clio-shadow-s1-recheck-20261231]
 permissions: {}
 jobs:
   s1:
-    if: github.repository == 'Architekt-future/veritas-protocol' && github.event.repository.private == false && github.run_attempt == 1 && github.event_name == 'push' && github.ref == 'refs/heads/test/clio-shadow-s1-oneshot-20261231'
+    if: github.repository == 'Architekt-future/veritas-protocol' && github.event.repository.private == false && github.run_attempt == 1 && github.event_name == 'push' && github.ref == 'refs/heads/test/clio-shadow-s1-recheck-20261231'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -25,7 +25,7 @@ jobs:
           clean git -C "$tmp/git" init -q
           clean git -C "$tmp/git" fetch --no-tags --depth=2 -q https://github.com/Architekt-future/veritas-protocol.git "$GITHUB_SHA"
           test "$(clean git -C "$tmp/git" rev-parse FETCH_HEAD)" = "$GITHUB_SHA"
-          test "$(clean git -C "$tmp/git" rev-parse FETCH_HEAD^)" = ddf4c4ee64f37b7e41e1d0f00b66e80382989788
+          test "$(clean git -C "$tmp/git" rev-parse FETCH_HEAD^)" = de46ffe7d5b5cfa8bce3f66969fdeafb14561e3f
           clean git -C "$tmp/git" archive FETCH_HEAD experiments/compositional-authorization | tar -xf - -C "$tmp/export"
           src="$tmp/export/experiments/compositional-authorization"
           chmod a+rx "$src"
