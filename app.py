@@ -184,7 +184,7 @@ from collections import defaultdict
 # Єдине джерело правди: і для виклику API, і для запису в witness_log,
 # щоб max_tokens у логах не розходився з реальним.
 APP_VERSION = 'v30.7'
-ANALYSIS_MAX_WORDS = 3000    # /api/analyze: ліміт детерміністичного ядра
+ANALYSIS_MAX_WORDS = 6000    # /api/analyze: ліміт детерміністичного ядра
 WITNESS_MAX_TOKENS = 1800   # /api/oracle та /api/synthesis: верхня межа, не гарантована витрата
 ARD_MAX_TOKENS = 1000       # /api/ard
 

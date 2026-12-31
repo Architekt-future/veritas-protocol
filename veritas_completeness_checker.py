@@ -924,6 +924,8 @@ class ContextCompletenessChecker:
             or self._criterion_distinction(match, clause, prev)
             or self._bounded_recognition_or_method(match, clause, sentences, index)
             or self._bounded_test_status(match, clause)
+            or self._bounded_guess_outcome(match, clause)
+            or self._policy_compound_cue(match, clause)
             or (marker == 'жоден' and self._declaration_insufficient.fullmatch(clause))
             or (marker == 'вимагають' and self._qualified_property_requirement.fullmatch(clause))
             or (marker == 'загроза' and self._ceased_threat_perception.search(prefix))
@@ -1036,6 +1038,47 @@ class ContextCompletenessChecker:
         return bool(self._recorded_stop.fullmatch(clause)
                     or self._finite_test_status_after.fullmatch(clause[match.end():])
                     or self._finite_test_status_en_after.fullmatch(clause[match.end():]))
+
+    # A finite retrospective guess count is an observation, not a universal
+    # statement. Bind the cue to the guess verb immediately before it and
+    # the explicit number immediately after it; a different cue is not waived.
+    _guess_count_before = re.compile(
+        r'\b(?:вгадав|вгадала|вгадали|відгадав|відгадала|відгадали|guessed)\s+$', re.I)
+    _guess_count_after = re.compile(
+        r'^\s+(?:три|чотири|п[\x27’ʼ]ять|шість|сім|вісім|дев[\x27’ʼ]ять|десять|'
+        r'three|four|five|six|seven|eight|nine|ten|\d{1,5})'
+        r'(?:\s+(?:умови|варіанти|ролі|conditions|variants|roles))?[.!…]?$', re.I)
+
+    def _bounded_guess_outcome(self, match, clause: str) -> bool:
+        if match.group().casefold() not in {'всі', 'усі', 'all'}:
+            return False
+        return bool((self._guess_count_before.search(clause[:match.start()])
+                     and self._guess_count_after.fullmatch(clause[match.end():]))
+                    or self._finite_review_recommendation.fullmatch(clause[match.end():]))
+
+    # Observed recommendation counts remain bounded even when typeset in
+    # Markdown. Only retrospective proposals to check a scoring criterion
+    # qualify; independent assertions or imperatives remain eligible.
+    _finite_review_recommendation = re.compile(
+        r'^\s+(?:три|чотири|п[\x27’ʼ]ять|шість|сім|вісім|дев[\x27’ʼ]ять|десять|\d{1,5})'
+        r'(?:\*\*)?\s+(?:(?:агенти|моделі|контексти|відповіді|прогони)\s+)?'
+        r'(?:рекомендували|запропонували)\s+(?:у\s+майбутньому\s+)?'
+        r'(?:перевірити|переглянути|переоцінити)\s+(?:критерій|метрику|правило)'
+        r'(?:\s+(?:стабілізації|оцінювання|успіху|вимірювання))?[.!…]?$|'
+        r'^\s+(?:three|four|five|six|seven|eight|nine|ten|\d{1,5})(?:\*\*)?\s+'
+        r'(?:(?:agents|models|contexts|responses|runs)\s+)?'
+        r'(?:recommended|proposed)\s+(?:a\s+future\s+)?(?:checking|reviewing|revisiting)\s+'
+        r'(?:the\s+)?(?:scoring\s+|settling\s+|success\s+)?(?:criterion|metric|rule)[.!…]?$', re.I)
+
+    # "reject-all" denotes a policy family, not a stand-alone universal
+    # claim. Do not waive visible "all" elsewhere or lexical variants that
+    # are not the bounded hyphenated policy identifier.
+    _policy_compound = re.compile(r'\b(?:reject|accept|deny|allow)-all\b', re.I)
+
+    def _policy_compound_cue(self, match, clause: str) -> bool:
+        return (match.group().casefold() == 'all'
+                and any(m.start() <= match.start() < m.end()
+                        for m in self._policy_compound.finditer(clause)))
 
     def _claim_candidates(self, text: str):
         """Yield locally eligible clauses and their own comparison windows.

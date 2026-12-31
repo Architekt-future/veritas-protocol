@@ -595,8 +595,8 @@ class VeritasCalibratedCore:
             {
                 'name': 'ДЗЕРКАЛЬНА_МАНІПУЛЯЦІЯ',
                 'patterns': [
-                    r'(брехня|фейк).*?(правда|істина)',
-                    r'(зомбування|контроль).*?(свідомість|критичне мислення)',
+                    r'\b(брехня|фейк)\b[^.!?;…\n]{0,80}?\b(правда|істина)\b',
+                    r'\b(зомбування|контроль)\b[^.!?;…\n]{0,80}?\b(свідомість|критичне мислення)\b',
                 ],
                 'verdict': 'ДЗЕРКАЛЬНА МАНІПУЛЯЦІЯ',
                 'score_boost': 0.5
@@ -604,8 +604,8 @@ class VeritasCalibratedCore:
             {
                 'name': 'ЦИФРОВИЙ_МІСТИЦІЗМ',
                 'patterns': [
-                    r'(блокчейн|AI|NFT).*?(душа|свідомість|карма)',
-                    r'(алгоритм|код).*?(просвітлення|awakening)',
+                    r'\b(блокчейн|AI|NFT)\b[^.!?;…\n]{0,80}?\b(душа|свідомість|карма)\b',
+                    r'\b(алгоритм|код)\b[^.!?;…\n]{0,80}?\b(просвітлення|awakening)\b',
                 ],
                 'verdict': 'ЦИФРОВИЙ МІСТИЦІЗМ',
                 'score_boost': 0.35
@@ -2575,9 +2575,17 @@ class VeritasCalibratedCore:
         detected = []
         text_lower = text.lower()
 
+        # URL destinations are not prose. Keep link labels and do not bridge
+        # sentence boundaries hidden in URL paths/domains. Apply only to the
+        # two legacy pattern families whose lexical matches require proximity.
+        visible_text = re.sub(
+            r'https?://(?:[^\s<>"“”«»\[\]()]|\([^\s<>"“”«»\[\]\(\)]*\))+',
+            ' ', text_lower, flags=re.I)
+        local_families = {'ДЗЕРКАЛЬНА_МАНІПУЛЯЦІЯ', 'ЦИФРОВИЙ_МІСТИЦІЗМ'}
         for pattern in self.critical_patterns:
+            target = visible_text if pattern['name'] in local_families else text_lower
             for regex in pattern['patterns']:
-                if re.search(regex, text_lower, re.IGNORECASE):
+                if re.search(regex, target, re.IGNORECASE):
                     detected.append(pattern)
                     break
 
