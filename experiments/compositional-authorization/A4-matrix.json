@@ -1,0 +1,17 @@
+{
+  "ALLOW": 448,
+  "BLOCK": 736,
+  "UNKNOWN": 160,
+  "baseline_vectors": 96,
+  "decisions": 1344,
+  "family_world_checks": 10696,
+  "history_operations": 420,
+  "matched_actual_world_vectors": 240,
+  "no_quorum_decisions": 84,
+  "no_quorum_reads": 84,
+  "recoveries": 336,
+  "scope_readbacks": 2688,
+  "stale_fences": 336,
+  "traces": 336,
+  "untouched_scope_allows": 336
+}
