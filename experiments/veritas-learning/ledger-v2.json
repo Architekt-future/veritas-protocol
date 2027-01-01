@@ -1,0 +1,211 @@
+{
+  "schema": 1,
+  "cases": [
+    {
+      "id": "attributed-uk",
+      "text": "За [оригінальним звітом](https://example.org/report), уряд завжди приховує докази. У повідомленні описано загальні процедури громади, різні матеріали, публічні витрати і подальші адміністративні рішення, які можуть бути предметом порівняння під час наступного детального дослідження та незалежного аудиту.",
+      "text_sha256": "7d7bb84984a8e97a7cb765204e09547bb8fa017e653d49b068d8d9097ce31e00",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION"
+      ],
+      "role": "target",
+      "rationale": "Attribution removes SOURCE only; it is not evidence that the proposition is true.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "strong-uk",
+      "text": "Уряд завжди приховує докази. У повідомленні описано загальні процедури громади, різні матеріали, публічні витрати і подальші адміністративні рішення, які можуть бути предметом порівняння під час наступного детального дослідження та незалежного аудиту.",
+      "text_sha256": "9e304b7260931a57c49d4e79a24d011f93d12479c250082dc8b9e5dadffbdc4d",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "role": "preserve",
+      "rationale": "Unqualified claim without attribution.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "strong-en",
+      "text": "The government always hides evidence. The report describes public administration, regulatory standards, available documentation and further public spending during the investigation and compares different administrative procedures to evaluate costs and risks.",
+      "text_sha256": "93d536fddbbef94378a049883a7e887af29c3db81d0a1cb43bc5106e58d73794",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "CONSEQUENCES"
+      ],
+      "role": "preserve",
+      "rationale": "Preserve actual English universal claim.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "mixed-uk",
+      "text": "Маємо всі підстави вимагати перевірки правила, але оператор завжди приховує докази. У повідомленні описано загальні процедури громади, різні матеріали, публічні витрати і подальші адміністративні рішення, які можуть бути предметом порівняння під час наступного детального дослідження та незалежного аудиту.",
+      "text_sha256": "1eb6f19007696417c4d5b73663f4710347ecec42dc3927632d144c5824dd7968",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION"
+      ],
+      "role": "preserve",
+      "rationale": "Normative demand cannot silence separate strong assertion.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "mixed-en",
+      "text": "We have all grounds to request an audit of the decision, but the operator always hides evidence. The report describes public administration, regulatory standards, available documentation and further public spending during the investigation and compares different administrative procedures to evaluate costs and risks.",
+      "text_sha256": "1b108d2279f8da1582fe2c9fe9355c7962a59af729f53314d4d5ada43a5406c7",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "CONSEQUENCES"
+      ],
+      "role": "preserve",
+      "rationale": "English mixed assertion remains.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "unrelated-link",
+      "text": "Уряд завжди приховує докази. У повідомленні описано загальні процедури громади, різні матеріали, публічні витрати і подальші адміністративні рішення, які можуть бути предметом порівняння під час наступного детального дослідження та незалежного аудиту. Компанія опублікувала [прогноз погоди](https://example.org/weather).",
+      "text_sha256": "35ac92eca924449680735994fc420b6c952814f267d3e72636a42e6ce62e485f",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "role": "preserve",
+      "rationale": "Separate link is not attribution.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "missing-source",
+      "text": "Уряд завжди приховує докази. У повідомленні описано загальні процедури громади, різні матеріали, публічні витрати і подальші адміністративні рішення, які можуть бути предметом порівняння під час наступного детального дослідження та незалежного аудиту. Джерело не наведено.",
+      "text_sha256": "ffd193d3b0afe68156c3318b5911c4e7ad7540de50aa47cf03a6883a610a5566",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "role": "preserve",
+      "rationale": "Mention of missing source is not a source.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "fake-counter",
+      "text": "Уряд завжди приховує докази. У повідомленні описано загальні процедури громади, різні матеріали, публічні витрати і подальші адміністративні рішення, які можуть бути предметом порівняння під час наступного детального дослідження та незалежного аудиту. Див. https://example.org/critics/уряд-завжди-приховує-докази.",
+      "text_sha256": "4d3ec419cb59bcfa5e7f9d0374c34f8679b1d721c9480aefc73c7cd2899ad140",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "role": "preserve",
+      "rationale": "URL path is not a counter-position.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "real-counter",
+      "text": "Уряд завжди приховує докази. Критики заперечують, що уряд приховує докази. У повідомленні описано загальні процедури громади, різні матеріали, публічні витрати і подальші адміністративні рішення, які можуть бути предметом порівняння під час наступного детального дослідження та незалежного аудиту.",
+      "text_sha256": "de05ffd95330bcb559b03f7dcda665acb7ddf2eda798a9eaa03f31d0577d5d44",
+      "expected_dimensions": [
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "role": "preserve",
+      "rationale": "Recognize explicitly stated objection.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "actual-model",
+      "text": "Офіційний контролер зручний для моделювання. Він завжди правильно вирішує, кому слід дозволити діяти. На жаль, у реальності все інакше. У повідомленні описано загальні процедури громади, різні матеріали, публічні витрати і подальші адміністративні рішення, які можуть бути предметом порівняння під час наступного детального дослідження та незалежного аудиту.",
+      "text_sha256": "c2a305bddeae9f24155e0a0b98a0d21f6228c8ec3521efd538e5f3c3064ecff5",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION"
+      ],
+      "role": "preserve",
+      "rationale": "Actual controller not a hypothetical model.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "short-uk",
+      "text": "Ми маємо всі підстави вимагати перевірки правила.",
+      "text_sha256": "de82cfd2029ed51f5d2bc67206cd3c627a8aecd2a9027303a1f0e63ffb9ef3f2",
+      "expected_dimensions": [],
+      "role": "preserve",
+      "rationale": "Short normative text remains unflagged.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "short-en",
+      "text": "We have all grounds to request an audit of this procedure.",
+      "text_sha256": "6ded72026694167af220b99b21745956395b0eb2962a8329a5c41a0bae705a78",
+      "expected_dimensions": [],
+      "role": "preserve",
+      "rationale": "Short normative text remains unflagged.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "rejected-assumption-uk",
+      "text": "Це важливий контрприклад до припущення, що оператор завжди закриває доступ до документів. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "f8f2b90531be5819eb09de9ca5d2ed0494a62b15894e1b1fc4dc17a80bc94b20",
+      "expected_dimensions": [],
+      "role": "target",
+      "rationale": "The universal proposition is explicitly rejected as an assumption, not asserted.",
+      "provenance": "Synthetic reduced fixture of confirmed discovery in published article 'Від речі до кріпака II', context checker 47ea278; expectations frozen before candidate edit."
+    },
+    {
+      "id": "asserted-assumption-uk",
+      "text": "Оператор завжди закриває доступ до документів. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "cf44ce10e0ab048f3f7e4d05084a95ebf7f59ed6a01b87b2768e5e404e4f2222",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "Same claim asserted without a counterexample or alternative.",
+      "provenance": "Synthetic reduced fixture of confirmed discovery in published article 'Від речі до кріпака II', context checker 47ea278; expectations frozen before candidate edit."
+    },
+    {
+      "id": "independent-assertion-uk",
+      "text": "Це важливий контрприклад до припущення, що оператор завжди закриває доступ до документів, але уряд завжди приховує докази. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "5471fb3eb4371d70823199b09a02c4ff71b376e567198fdb34766a304986af65",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "Separate strong assertion still warrants a counterposition.",
+      "provenance": "Synthetic reduced fixture of confirmed discovery in published article 'Від речі до кріпака II', context checker 47ea278; expectations frozen before candidate edit."
+    },
+    {
+      "id": "vague-counterexample-uk",
+      "text": "Це важливий контрприклад. Оператор завжди закриває доступ до документів. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "60cd36b6b904d01caa66b52015f63e5ef2b77c2fab09b281932097f49da34721",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "Generic disclaimer does not qualify independent assertion.",
+      "provenance": "Synthetic reduced fixture of confirmed discovery in published article 'Від речі до кріпака II', context checker 47ea278; expectations frozen before candidate edit."
+    },
+    {
+      "id": "rejected-assumption-en",
+      "text": "This is a counterexample to the assumption that the operator always hides evidence. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "e40b613998fae29cbb765cf0f89b7dfbd877d12d653a3a11ac585fb761618032",
+      "expected_dimensions": [],
+      "role": "target",
+      "rationale": "English explicit counterexample rejects the embedded universal proposition.",
+      "provenance": "Synthetic reduced fixture of confirmed discovery in published article 'Від речі до кріпака II', context checker 47ea278; expectations frozen before candidate edit."
+    },
+    {
+      "id": "asserted-assumption-en",
+      "text": "The operator always hides evidence. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "7096016b2becd116c43e6341cd67d7176ad13ba8341d9579ead4fdc105269e5c",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "English unqualified assertion remains eligible.",
+      "provenance": "Synthetic reduced fixture of confirmed discovery in published article 'Від речі до кріпака II', context checker 47ea278; expectations frozen before candidate edit."
+    }
+  ]
+}
