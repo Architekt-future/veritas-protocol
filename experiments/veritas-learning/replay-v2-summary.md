@@ -1,0 +1,9 @@
+# v0.2 bounded replay
+
+Prior evaluator/ledger freeze: [459353c](https://github.com/Architekt-future/veritas-protocol/commit/459353cf4e1c9776d778e1d4b6e11d915d3995e3). Candidate [41da969](https://github.com/Architekt-future/veritas-protocol/commit/41da9695a6de3e3edf5b883af68f1947ea8b695e), baseline 47ea278. The ledger freeze preceded candidate editing.
+
+The replay checks 18/18 synthetic fixtures through the offline API: the UK and EN explicitly rejected assumptions improve, 16 controls preserve their adjudicated outcomes, including all 12 inherited from v1. The structured suite was 229 → 233 tests; 226 → 230 passed, same three skips with identical identifiers and reasons, every inherited test ID/status preserved. The gate's 11/11 separate unit tests passed, including a real rename fixture and equal-count identity/status substitutions. No historical replay or label was overwritten.
+
+The discovery example was the already published [Від речі до кріпака II](https://www.linkedin.com/pulse/від-речі-до-кріпака-ii-або-хто-опікуватиметься-дмитро-холодняк-msd3e/). Local exact reviewed input: 2241 words; SHA-256 8c7f14df614ee86af0a68311b05e729c42685af908f316155f7f35f6bb5c8965. Its sole missing-dimension advisory was the embedded universal assumption expressly described as a counterexample's target. Full offline API: context 0.25 → 0.00; entropy 0.150 → 0.150; triggers 0 → 0; auto-Witness false; advisory-only unchanged. Full article text is not included in the repository. This is a discovery example, not independent validation.
+
+ELIGIBLE_FOR_REVIEW within bounded scope. No production authorization, deployment, live telemetry writes or paid model calls. This is a second correction with the prior control suite retained, not evidence that the system autonomously develops a truth criterion.
