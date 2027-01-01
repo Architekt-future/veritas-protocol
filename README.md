@@ -1,6 +1,6 @@
 # Veritas Protocol
 
-![Version](https://img.shields.io/badge/version-v30.9-blue)
+![Version](https://img.shields.io/badge/version-v40.0-blue)
 ![Status](https://img.shields.io/badge/status-експериментальна_розробка-orange)
 [![License: CC BY 4.0](https://img.shields.io/badge/license-CC_BY_4.0-green)](LICENSE.md)
 
@@ -8,7 +8,7 @@
 
 **🚀 Живий прототип:** [veritas-protocol.onrender.com](https://veritas-protocol.onrender.com)  
 **🧩 Браузерне розширення:** [veritas-witness-extension](https://github.com/Architekt-future/veritas-witness-extension)  
-**📄 Дослідницький архів:** [Zenodo DOI 10.5281/zenodo.25875832](https://doi.org/10.5281/zenodo.25875832)
+**📄 Дослідницький архів v30.9:** [Zenodo DOI 10.5281/zenodo.25875832](https://doi.org/10.5281/zenodo.25875832)
 
 ---
 
@@ -25,6 +25,7 @@
 - [Хронологія розвитку](#хронологія-розвитку)
 - [v30.4 (01.10.2026)](#v304-01102026)
 - [v30.5 (13.11.2026)](#v305-13112026)
+- [v40.0 (01.01.2027)](#v400-01012027)
 - [v30.9 (01.01.2027)](#v309-01012027)
 - [v30.8 (01.01.2027)](#v308-01012027)
 - [v30.7 (18.12.2026)](#v307-18122026)
@@ -841,11 +842,11 @@ Contributions by AI systems and other collaborators are documented separately in
 - **🚀 Живий прототип:** [veritas-protocol.onrender.com](https://veritas-protocol.onrender.com)
 - **🧩 Розширення:** [veritas-witness-extension](https://github.com/Architekt-future/veritas-witness-extension)
 - **💾 Репозиторій:** [github.com/Architekt-future/veritas-protocol](https://github.com/Architekt-future/veritas-protocol)
-- **📄 Дослідницький архів:** [Zenodo DOI 10.5281/zenodo.22726764](https://zenodo.org/records/22726764)
+- **📄 Дослідницький архів v30.9:** [Zenodo DOI 10.5281/zenodo.22726764](https://zenodo.org/records/22726764)
 
 ---
 
-*v30.9 · Експериментальна розробка · Свідок дивиться.*
+*v40.0 · Експериментальна розробка · Свідок дивиться.*
 
 
 ## v30.7 (18.12.2026)
@@ -854,6 +855,10 @@ Contributions by AI systems and other collaborators are documented separately in
 - Жанр, спрацювання, допоміжні сигнали та відповідь Свідка розділено в API й інтерфейсі. Нечитабельна відповідь повертає `format_error`, а не «РИТОРИКА».
 - Контроль: 13 офлайн-тестів маршрутів та детекторів; повторний прогін незмінного відкритого заклику до рецензентів НДІ «Роги та копита» на Render дав нуль спрацювань і окремий допоміжний сигнал про участь без оплати. Це контроль конкретного тексту, не загальна оцінка точності.
 
+
+## v40.0 (01.01.2027)
+
+**Єдиний контур Veritas → Foresight.** Кнопка «Аналіз і прогноз» використовує актуальну відповідь з форми, виділяє дослівні прогнозні фрагменти та переносить повний доказ. Потрібне явне підтвердження питання, критеріїв, джерела, терміну, prior і ваги. Ентропія не конвертується в імовірність. Попередні оцінки незмінні, P01 не підключено. [Документація](docs/foresight-unified-draft.md).
 
 ## v30.9 (01.01.2027)
 

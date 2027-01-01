@@ -1,4 +1,4 @@
-# Veritas → Foresight unified workflow (v40 candidate, not a released version)
+# Veritas → Foresight unified workflow (v40.0 deployment)
 
 The existing terminal now offers **Analyze & forecast** alongside Analyze and
 the v30.9 manual handoff. A fresh exact Veritas response is obtained through the
@@ -36,8 +36,9 @@ P01 access, paid inference, model-derived probability, automatic authorization,
 or transfer of weather-specific sensor weights. The feature-gate stays off by
 default. Historical demo and existing manual handoff continue to work.
 
-The candidate is deliberately not deployed by this draft. A subsequent release
-decision can choose a version and deploy the reviewed commit.
+The user approved deployment of v40.0 to the existing Render service. No new
+Zenodo archive is included in this deployment; the terminal identifies its
+previous published v30.9 archive.
 
 ## Local verification on the v30.9 base
 

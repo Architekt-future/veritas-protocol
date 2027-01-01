@@ -1,5 +1,5 @@
 """
-Veritas Protocol - Flask API v30.9
+Veritas Protocol - Flask API v40.0
 V30.8 (01.01.2027): контур успадкування перевірених виправлень; релізна мітка для вже перевіреного ядра.
 V30.7 (18.12.2026): жанр, спрацювання, спостереження й статус відповіді Свідка розділено.
   Помилка формату не має вердикту; нуль спрацювань не є дозволом на публікацію.
@@ -72,11 +72,11 @@ import sys
 import os
 
 # CRITICAL: Clear module cache to force reload
-print("🔄 Veritas v30.9 - Clearing module cache...")
+print("🔄 Veritas v40.0 - Clearing module cache...")
 modules_to_clear = [k for k in sys.modules.keys() if k.startswith('veritas_')]
 for module in modules_to_clear:
     del sys.modules[module]
-print(f"✅ Cache cleared. Loading fresh Veritas v30.9 modules...")
+print(f"✅ Cache cleared. Loading fresh Veritas v40.0 modules...")
 
 from flask import Flask, request, jsonify, send_file, has_request_context
 from flask_cors import CORS
@@ -189,7 +189,7 @@ from collections import defaultdict
 # ── Константи для логування/калібрування (18.09.2026) ───────────────────────
 # Єдине джерело правди: і для виклику API, і для запису в witness_log,
 # щоб max_tokens у логах не розходився з реальним.
-APP_VERSION = 'v30.9'
+APP_VERSION = 'v40.0'
 ANALYSIS_MAX_WORDS = 6000    # /api/analyze: ліміт детерміністичного ядра
 WITNESS_MAX_TOKENS = 1800   # /api/oracle та /api/synthesis: верхня межа, не гарантована витрата
 ARD_MAX_TOKENS = 1000       # /api/ard
