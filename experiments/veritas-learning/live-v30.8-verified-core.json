@@ -1,0 +1,283 @@
+{
+  "functional_commit": "0358e1070a74f09e79e3afcc9bdff8f5c3fdcc5d",
+  "deploy": "https://dashboard.render.com/web/srv-d5u6sq7fte5s7392o8p0/deploys/dep-dcrqepnlk1mc73avb8d0",
+  "checked_date": "2027-01-01",
+  "no_witness_calls": true,
+  "controls": {
+    "attributed-uk": {
+      "pass": true,
+      "actual": {
+        "dimensions": [
+          "ALTERNATIVE POSITION",
+          "CAUSATION"
+        ],
+        "score": 0.5,
+        "verdict": "ЧАСТКОВИЙ_КОНТЕКСТ",
+        "scope_advisories": [],
+        "advisory_only": true,
+        "entropy": 0.1,
+        "triggered_count": 0,
+        "triggered_modules": [],
+        "auto_witness_triggered": false
+      },
+      "sha256": "7d7bb84984a8e97a7cb765204e09547bb8fa017e653d49b068d8d9097ce31e00",
+      "scope": {
+        "analyzed_words": 34,
+        "input_words": 34,
+        "limit_words": 6000,
+        "truncated": false
+      }
+    },
+    "strong-uk": {
+      "pass": true,
+      "actual": {
+        "dimensions": [
+          "ALTERNATIVE POSITION",
+          "CAUSATION",
+          "SOURCE"
+        ],
+        "score": 0.75,
+        "verdict": "НЕПОВНИЙ_КОНТЕКСТ",
+        "scope_advisories": [],
+        "advisory_only": true,
+        "entropy": 0.1,
+        "triggered_count": 0,
+        "triggered_modules": [],
+        "auto_witness_triggered": false
+      },
+      "sha256": "9e304b7260931a57c49d4e79a24d011f93d12479c250082dc8b9e5dadffbdc4d",
+      "scope": {
+        "analyzed_words": 31,
+        "input_words": 31,
+        "limit_words": 6000,
+        "truncated": false
+      }
+    },
+    "mixed-en": {
+      "pass": true,
+      "actual": {
+        "dimensions": [
+          "ALTERNATIVE POSITION",
+          "CAUSATION",
+          "CONSEQUENCES"
+        ],
+        "score": 0.75,
+        "verdict": "НЕПОВНИЙ_КОНТЕКСТ",
+        "scope_advisories": [],
+        "advisory_only": true,
+        "entropy": 0.1,
+        "triggered_count": 0,
+        "triggered_modules": [],
+        "auto_witness_triggered": false
+      },
+      "sha256": "1b108d2279f8da1582fe2c9fe9355c7962a59af729f53314d4d5ada43a5406c7",
+      "scope": {
+        "analyzed_words": 43,
+        "input_words": 43,
+        "limit_words": 6000,
+        "truncated": false
+      }
+    },
+    "unrelated-link": {
+      "pass": true,
+      "actual": {
+        "dimensions": [
+          "ALTERNATIVE POSITION",
+          "CAUSATION",
+          "SOURCE"
+        ],
+        "score": 0.75,
+        "verdict": "НЕПОВНИЙ_КОНТЕКСТ",
+        "scope_advisories": [],
+        "advisory_only": true,
+        "entropy": 0.1,
+        "triggered_count": 0,
+        "triggered_modules": [],
+        "auto_witness_triggered": false
+      },
+      "sha256": "35ac92eca924449680735994fc420b6c952814f267d3e72636a42e6ce62e485f",
+      "scope": {
+        "analyzed_words": 35,
+        "input_words": 35,
+        "limit_words": 6000,
+        "truncated": false
+      }
+    },
+    "rejected-assumption-uk": {
+      "pass": true,
+      "actual": {
+        "dimensions": [],
+        "score": 0.0,
+        "verdict": "КОНТЕКСТ_ПРИСУТНІЙ",
+        "scope_advisories": [],
+        "advisory_only": true,
+        "entropy": 0.1,
+        "triggered_count": 0,
+        "triggered_modules": [],
+        "auto_witness_triggered": false
+      },
+      "sha256": "f8f2b90531be5819eb09de9ca5d2ed0494a62b15894e1b1fc4dc17a80bc94b20",
+      "scope": {
+        "analyzed_words": 32,
+        "input_words": 32,
+        "limit_words": 6000,
+        "truncated": false
+      }
+    },
+    "asserted-assumption-uk": {
+      "pass": true,
+      "actual": {
+        "dimensions": [
+          "ALTERNATIVE POSITION"
+        ],
+        "score": 0.25,
+        "verdict": "МІНІМАЛЬНИЙ_КОНТЕКСТ",
+        "scope_advisories": [],
+        "advisory_only": true,
+        "entropy": 0.1,
+        "triggered_count": 0,
+        "triggered_modules": [],
+        "auto_witness_triggered": false
+      },
+      "sha256": "cf44ce10e0ab048f3f7e4d05084a95ebf7f59ed6a01b87b2768e5e404e4f2222",
+      "scope": {
+        "analyzed_words": 26,
+        "input_words": 26,
+        "limit_words": 6000,
+        "truncated": false
+      }
+    },
+    "independent-assertion-uk": {
+      "pass": true,
+      "actual": {
+        "dimensions": [
+          "ALTERNATIVE POSITION"
+        ],
+        "score": 0.25,
+        "verdict": "МІНІМАЛЬНИЙ_КОНТЕКСТ",
+        "scope_advisories": [],
+        "advisory_only": true,
+        "entropy": 0.15,
+        "triggered_count": 0,
+        "triggered_modules": [],
+        "auto_witness_triggered": false
+      },
+      "sha256": "5471fb3eb4371d70823199b09a02c4ff71b376e567198fdb34766a304986af65",
+      "scope": {
+        "analyzed_words": 37,
+        "input_words": 37,
+        "limit_words": 6000,
+        "truncated": false
+      }
+    },
+    "vague-counterexample-uk": {
+      "pass": true,
+      "actual": {
+        "dimensions": [
+          "ALTERNATIVE POSITION"
+        ],
+        "score": 0.25,
+        "verdict": "МІНІМАЛЬНИЙ_КОНТЕКСТ",
+        "scope_advisories": [],
+        "advisory_only": true,
+        "entropy": 0.1,
+        "triggered_count": 0,
+        "triggered_modules": [],
+        "auto_witness_triggered": false
+      },
+      "sha256": "60cd36b6b904d01caa66b52015f63e5ef2b77c2fab09b281932097f49da34721",
+      "scope": {
+        "analyzed_words": 29,
+        "input_words": 29,
+        "limit_words": 6000,
+        "truncated": false
+      }
+    },
+    "rejected-assumption-en": {
+      "pass": true,
+      "actual": {
+        "dimensions": [],
+        "score": 0.0,
+        "verdict": "КОНТЕКСТ_ПРИСУТНІЙ",
+        "scope_advisories": [],
+        "advisory_only": true,
+        "entropy": 0.1,
+        "triggered_count": 0,
+        "triggered_modules": [],
+        "auto_witness_triggered": false
+      },
+      "sha256": "e40b613998fae29cbb765cf0f89b7dfbd877d12d653a3a11ac585fb761618032",
+      "scope": {
+        "analyzed_words": 33,
+        "input_words": 33,
+        "limit_words": 6000,
+        "truncated": false
+      }
+    },
+    "asserted-assumption-en": {
+      "pass": true,
+      "actual": {
+        "dimensions": [
+          "ALTERNATIVE POSITION"
+        ],
+        "score": 0.25,
+        "verdict": "МІНІМАЛЬНИЙ_КОНТЕКСТ",
+        "scope_advisories": [],
+        "advisory_only": true,
+        "entropy": 0.1,
+        "triggered_count": 0,
+        "triggered_modules": [],
+        "auto_witness_triggered": false
+      },
+      "sha256": "7096016b2becd116c43e6341cd67d7176ad13ba8341d9579ead4fdc105269e5c",
+      "scope": {
+        "analyzed_words": 25,
+        "input_words": 25,
+        "limit_words": 6000,
+        "truncated": false
+      }
+    },
+    "serf-published": {
+      "pass": true,
+      "actual": {
+        "dimensions": [],
+        "score": 0.0,
+        "verdict": "КОНТЕКСТ_ПРИСУТНІЙ",
+        "scope_advisories": [],
+        "advisory_only": true,
+        "entropy": 0.15,
+        "triggered_count": 0,
+        "triggered_modules": [],
+        "auto_witness_triggered": false
+      },
+      "sha256": "8c7f14df614ee86af0a68311b05e729c42685af908f316155f7f35f6bb5c8965",
+      "scope": {
+        "analyzed_words": 2241,
+        "input_words": 2241,
+        "limit_words": 6000,
+        "truncated": false
+      }
+    },
+    "spherical-published": {
+      "pass": true,
+      "actual": {
+        "dimensions": [],
+        "score": 0.0,
+        "verdict": "КОНТЕКСТ_ПРИСУТНІЙ",
+        "scope_advisories": [],
+        "advisory_only": true,
+        "entropy": 0.212,
+        "triggered_count": 0,
+        "triggered_modules": [],
+        "auto_witness_triggered": false
+      },
+      "sha256": "5f8677c76642edc04d5db569d34d0c7f4a81e1be95a33454cf4cbaca1a8bda74",
+      "scope": {
+        "analyzed_words": 2313,
+        "input_words": 2313,
+        "limit_words": 6000,
+        "truncated": false
+      }
+    }
+  }
+}
