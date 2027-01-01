@@ -1,0 +1,379 @@
+{
+  "baseline": "07681bfa93a8b59497daf9e6bb1bf62a7880945f",
+  "baseline_results": {
+    "actual-model": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION"
+      ],
+      "entropy": 0.1,
+      "scope_advisories": [],
+      "score": 0.5,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "ЧАСТКОВИЙ_КОНТЕКСТ"
+    },
+    "attributed-uk": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "entropy": 0.1,
+      "scope_advisories": [],
+      "score": 0.75,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "НЕПОВНИЙ_КОНТЕКСТ"
+    },
+    "fake-counter": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "entropy": 0.15,
+      "scope_advisories": [],
+      "score": 0.75,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "НЕПОВНИЙ_КОНТЕКСТ"
+    },
+    "missing-source": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "entropy": 0.1,
+      "scope_advisories": [],
+      "score": 0.75,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "НЕПОВНИЙ_КОНТЕКСТ"
+    },
+    "mixed-en": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "CONSEQUENCES"
+      ],
+      "entropy": 0.1,
+      "scope_advisories": [],
+      "score": 0.75,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "НЕПОВНИЙ_КОНТЕКСТ"
+    },
+    "mixed-uk": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION"
+      ],
+      "entropy": 0.15,
+      "scope_advisories": [],
+      "score": 0.5,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "ЧАСТКОВИЙ_КОНТЕКСТ"
+    },
+    "real-counter": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "entropy": 0.15,
+      "scope_advisories": [],
+      "score": 0.5,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "ЧАСТКОВИЙ_КОНТЕКСТ"
+    },
+    "short-en": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [],
+      "entropy": 0.15,
+      "scope_advisories": [],
+      "score": 0.0,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "Н/Д"
+    },
+    "short-uk": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [],
+      "entropy": 0.15,
+      "scope_advisories": [],
+      "score": 0.0,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "Н/Д"
+    },
+    "strong-en": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "CONSEQUENCES"
+      ],
+      "entropy": 0.1,
+      "scope_advisories": [],
+      "score": 0.75,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "НЕПОВНИЙ_КОНТЕКСТ"
+    },
+    "strong-uk": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "entropy": 0.1,
+      "scope_advisories": [],
+      "score": 0.75,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "НЕПОВНИЙ_КОНТЕКСТ"
+    },
+    "unrelated-link": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "entropy": 0.1,
+      "scope_advisories": [],
+      "score": 0.75,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "НЕПОВНИЙ_КОНТЕКСТ"
+    }
+  },
+  "candidate": "47ea278aca328c818b881443b3c7fc7aa6b88a95",
+  "candidate_results": {
+    "actual-model": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION"
+      ],
+      "entropy": 0.1,
+      "scope_advisories": [],
+      "score": 0.5,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "ЧАСТКОВИЙ_КОНТЕКСТ"
+    },
+    "attributed-uk": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION"
+      ],
+      "entropy": 0.1,
+      "scope_advisories": [],
+      "score": 0.5,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "ЧАСТКОВИЙ_КОНТЕКСТ"
+    },
+    "fake-counter": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "entropy": 0.15,
+      "scope_advisories": [],
+      "score": 0.75,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "НЕПОВНИЙ_КОНТЕКСТ"
+    },
+    "missing-source": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "entropy": 0.1,
+      "scope_advisories": [],
+      "score": 0.75,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "НЕПОВНИЙ_КОНТЕКСТ"
+    },
+    "mixed-en": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "CONSEQUENCES"
+      ],
+      "entropy": 0.1,
+      "scope_advisories": [],
+      "score": 0.75,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "НЕПОВНИЙ_КОНТЕКСТ"
+    },
+    "mixed-uk": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION"
+      ],
+      "entropy": 0.15,
+      "scope_advisories": [],
+      "score": 0.5,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "ЧАСТКОВИЙ_КОНТЕКСТ"
+    },
+    "real-counter": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "entropy": 0.15,
+      "scope_advisories": [],
+      "score": 0.5,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "ЧАСТКОВИЙ_КОНТЕКСТ"
+    },
+    "short-en": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [],
+      "entropy": 0.15,
+      "scope_advisories": [],
+      "score": 0.0,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "Н/Д"
+    },
+    "short-uk": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [],
+      "entropy": 0.15,
+      "scope_advisories": [],
+      "score": 0.0,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "Н/Д"
+    },
+    "strong-en": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "CONSEQUENCES"
+      ],
+      "entropy": 0.1,
+      "scope_advisories": [],
+      "score": 0.75,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "НЕПОВНИЙ_КОНТЕКСТ"
+    },
+    "strong-uk": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "entropy": 0.1,
+      "scope_advisories": [],
+      "score": 0.75,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "НЕПОВНИЙ_КОНТЕКСТ"
+    },
+    "unrelated-link": {
+      "advisory_only": true,
+      "auto_witness_triggered": false,
+      "dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "entropy": 0.1,
+      "scope_advisories": [],
+      "score": 0.75,
+      "triggered_count": 0,
+      "triggered_modules": [],
+      "verdict": "НЕПОВНИЙ_КОНТЕКСТ"
+    }
+  },
+  "case_count": 12,
+  "failures": [],
+  "gate_sha256": "fe46bac00e18ae437eeb7b50724e94a66531418156e6f5bd67c31cae5d20ba47",
+  "improved": [
+    "attributed-uk"
+  ],
+  "ledger_sha256": "a38b1f356f4d0efbe233c096dc748f3c1fe7a2840aa872379b54219f106d081d",
+  "prior_ledger_sha256": "a38b1f356f4d0efbe233c096dc748f3c1fe7a2840aa872379b54219f106d081d",
+  "probe_sha256": "208efb37a7483d9e42f89a5a2af5b84b9e10c9c7453bf5add221dce5b77285a9",
+  "production_authority": false,
+  "regression_suite": {
+    "baseline": {
+      "count": 224,
+      "passed": true,
+      "skipped": [
+        "test_actual_article_offline (test_entropy_corrob_scope.EntropyCorrobTests.test_actual_article_offline)",
+        "test_actual_route_current_article (test_analysis_scope.AnalysisScopeTests.test_actual_route_current_article)",
+        "test_exact_published_manuscript (test_ad_context_engine.DisplacementTests.test_exact_published_manuscript)"
+      ],
+      "summary": "OK (skipped=3)"
+    },
+    "candidate": {
+      "count": 229,
+      "passed": true,
+      "skipped": [
+        "test_actual_article_offline (test_entropy_corrob_scope.EntropyCorrobTests.test_actual_article_offline)",
+        "test_actual_route_current_article (test_analysis_scope.AnalysisScopeTests.test_actual_route_current_article)",
+        "test_exact_published_manuscript (test_ad_context_engine.DisplacementTests.test_exact_published_manuscript)"
+      ],
+      "summary": "OK (skipped=3)"
+    }
+  },
+  "scope": "context checker and regression tests only",
+  "status": "ELIGIBLE_FOR_REVIEW"
+}
