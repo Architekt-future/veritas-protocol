@@ -25,3 +25,7 @@ https://github.com/Architekt-future/veritas-protocol
 **Author:** Dmytro Kholodniak
 
 AI system contributions and collaborative research activities are documented separately in the project's attribution, acknowledgments, and contribution records. This attribution does not imply that AI systems are recognized as legal authors or copyright holders under applicable law.
+
+## Vendored code and data
+
+The original Foresight modules under `forecast_preview/vendor/` retain their MIT license and attribution, provided in `forecast_preview/vendor/LICENSE-MIT.txt`. The NOAA GHCN-Daily observations and source metadata referenced in `forecast_preview/fixtures/` retain their source attribution and applicable data-use terms; this project does not relicense third-party data. The Veritas project remains CC BY 4.0.

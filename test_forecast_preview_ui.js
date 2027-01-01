@@ -18,7 +18,8 @@ const currentUTC=()=>new Date().toISOString().slice(0,19);
  await page.route('**/*',route=>{if(route.request().url().startsWith(origin+'/'))return route.continue();external.push(route.request().url());return route.abort()});
  const dir=await fs.mkdtemp(path.join(os.tmpdir(),'foresight-browser-'));
  try{
- await page.goto(origin+'/');await page.locator('#apiStatus').filter({hasText:'API v30.8'}).waitFor();
+ const expectedVersion=(await (await fetch(origin+'/api/analyze')).json()).version;
+ await page.goto(origin+'/');await page.locator('#apiStatus').filter({hasText:'API '+expectedVersion}).waitFor();
  assert(await page.locator('#foresight-nav').isVisible());
  // Real terminal analysis, then explicit transfer of its actual in-memory result.
  await page.locator('#textInput').fill('This fictional research note describes a scheduled meeting. The meeting has a specified date and the organizers provided a written agenda.');
