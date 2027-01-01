@@ -66,6 +66,27 @@ def decide(cases, base, candidate):
 def git(repo, *args):
     return subprocess.check_output(["git","-C",str(repo),*args], text=True).strip()
 
+def validate_changes(repo, baseline, candidate):
+    # Disable rename detection: a rename is both a removal and an addition.
+    # An inherited test must remain at its original path and blob.
+    changed=set(git(repo,"diff","--no-renames","--name-only",baseline,candidate).splitlines())
+    historical_tests={f for f in git(repo,"ls-tree","--name-only",baseline).splitlines()
+                      if f.startswith("test_") and f.endswith(".py")}
+    if changed & historical_tests:
+        raise ValueError("candidate cannot rewrite inherited tests")
+    if any(f != "veritas_completeness_checker.py" and not ("/" not in f and f.startswith("test_") and f.endswith(".py")) for f in changed):
+        raise ValueError("candidate changes outside approved context-checker scope")
+
+def suite_preserved(baseline, candidate):
+    if not baseline["passed"] or not candidate["passed"]:
+        return False
+    old, new = baseline["tests"], candidate["tests"]
+    if len(old) != baseline["count"] or len(new) != candidate["count"]:
+        return False
+    return (all(new.get(test_id)==status for test_id,status in old.items())
+            and all(status == "ok" for test_id,status in new.items() if test_id not in old))
+
+
 def snapshot(repo, commit, dest):
     # git archive extracts only the tracked tree of the exact selected commit.
     p = subprocess.Popen(["git","-C",str(repo),"archive",commit], stdout=subprocess.PIPE)
@@ -95,15 +116,11 @@ def main():
     cand=git(args.repo,"rev-parse",args.candidate+"^{commit}")
     report=dict(baseline=base,candidate=cand,ledger_sha256=pin,prior_ledger_sha256=prior_pin,
                 gate_sha256=sha(Path(__file__).read_bytes()),probe_sha256=sha((HERE/"probe.py").read_bytes()),
+                suite_probe_sha256=sha((HERE/"suite_probe.py").read_bytes()),
                 case_count=len(cases),production_authority=False,scope="context checker and regression tests only")
     report.update(status="UNKNOWN",improved=[],failures=[])
     try:
-        changed=set(git(args.repo,"diff","--name-only",base,cand).splitlines())
-        historical_tests={f for f in git(args.repo,"ls-tree","--name-only",base).splitlines() if f.startswith("test_") and f.endswith(".py")}
-        if changed & historical_tests:
-            raise ValueError("candidate cannot rewrite inherited tests")
-        if any(f != "veritas_completeness_checker.py" and not ("/" not in f and f.startswith("test_") and f.endswith(".py")) for f in changed):
-            raise ValueError("candidate changes outside approved context-checker scope")
+        validate_changes(args.repo,base,cand)
         with tempfile.TemporaryDirectory() as tmp:
             t=Path(tmp); ledger=t/"frozen-ledger.json"; ledger.write_bytes(args.ledger.read_bytes())
             if sha(ledger.read_bytes()) != pin:
@@ -117,30 +134,22 @@ def main():
                     env={"PATH":os.environ.get("PATH",""),"PYTHONHASHSEED":"0"},check=True,timeout=120,
                     stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
                 results.append(json.loads(out.read_text()))
-            # Compare identical inherited test names and skip behavior; new tests
-            # may be added but the candidate may not loosen previous controls.
-            import re
+            # Structured unittest identities and outcomes from the trusted runner,
+            # not a count or human-formatted log which can mask substitutions.
             suites={}
             for name in ("baseline","candidate"):
-                tests = subprocess.run([sys.executable,"-m","unittest","discover","-v","-s",".","-p","test_*.py"],
-                    cwd=t/name,env={"PATH":os.environ.get("PATH",""),"REQUEST_LOG":"0","PYTHONHASHSEED":"0"},
-                    capture_output=True,text=True,timeout=180)
-                summary = re.search(r"Ran (\d+) tests?",tests.stderr)
-                names = re.findall(r"^test_.*? \(.*?\)(?: \(.*?\))? \.\.\. (?:ok|skipped.*|FAIL|ERROR)$",tests.stderr,re.M)
-                skipped = sorted(line.split(" ... ")[0] for line in names if " ... skipped" in line)
-                suites[name]={"count":int(summary.group(1)) if summary else None,
-                              "passed":tests.returncode==0 and bool(summary),
-                              "skipped":skipped,
-                              "summary":tests.stderr.splitlines()[-1] if tests.stderr else ""}
+                out=t/(name+"-suite.json")
+                subprocess.run([sys.executable,str(HERE/"suite_probe.py"),str(t/name),str(out)],
+                    env={"PATH":os.environ.get("PATH",""),"REQUEST_LOG":"0","PYTHONHASHSEED":"0"},
+                    stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,check=True,timeout=180)
+                suites[name]=json.loads(out.read_text())
             report["regression_suite"]=suites
             if sha(ledger.read_bytes())!=pin or sha(args.prior_ledger.read_bytes())!=prior_pin:
                 raise ValueError("ledger changed during evaluation")
         report["status"],report["improved"],report["failures"]=decide(cases,*results)
         report["baseline_results"],report["candidate_results"]=results
         suite=report["regression_suite"]
-        if (not suite["baseline"]["passed"] or not suite["candidate"]["passed"]
-            or suite["candidate"]["count"] < suite["baseline"]["count"]
-            or set(suite["candidate"]["skipped"])-set(suite["baseline"]["skipped"])):
+        if not suite_preserved(suite["baseline"],suite["candidate"]):
             report["status"]="HOLD"
             report["failures"].append("regression suite did not pass")
     except (ValueError, KeyError, OSError, subprocess.SubprocessError) as e:
