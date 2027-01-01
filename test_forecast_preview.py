@@ -116,6 +116,53 @@ class ForecastPreviewTest(unittest.TestCase):
         self.assertEqual(good.json['diagnostic']['response_sha256'],digest(response))
         self.assertEqual(self.post('diagnostic',{'response':response,'text':'Different source','version':'v30.8'}).status_code,400)
 
+    def test_joint_proposal_exact_spans_no_truth_or_probability(self):
+        article = "Минулого тижня зустріч відбулася. Якщо умови виконано, зустріч відбудеться 7 січня. The agency may not publish by 2027-01-08. The rate was 16.5%."
+        response = {'article_text':article,'analysis_scope':{'truncated':False,'analyzed_words':24,'input_words':24},'entropy':.15,'context_completeness':{'score':0},'triggered_count':0}
+        r=self.post('propose',{'response':response,'text':article,'version':'v30.9'})
+        self.assertEqual(r.status_code,200,r.json)
+        got=r.json
+        self.assertTrue(got['candidate_only'])
+        self.assertFalse(got['production_authority'])
+        self.assertIsNone(got['probability_impact'])
+        self.assertEqual(len(got['candidates']),2,got)
+        self.assertEqual(got['candidates'][0]['date_mentions'],['7 січня'])
+        self.assertEqual(got['candidates'][1]['date_mentions'],['2027-01-08'])
+        for c in got['candidates']:
+            self.assertEqual(article[c['start']:c['end']],c['quote'])
+            self.assertEqual(c['status'],'UNREVIEWED')
+            self.assertNotIn('probability',c)
+        self.assertIn('Якщо',got['candidates'][0]['quote'])
+        self.assertIn('may not',got['candidates'][1]['quote'])
+        self.assertEqual(got['diagnostic']['response_sha256'],digest(response))
+        self.assertEqual(self.post('propose',{'response':response,'text':'changed','version':'v30.9'}).status_code,400)
+        response['analysis_scope']['truncated']=True
+        self.assertEqual(self.post('propose',{'response':response,'text':article,'version':'v30.9'}).status_code,400)
+        self.assertEqual(self.make('0').post('/foresight/api/propose',json={}).status_code,404)
+
+    def test_joint_no_candidates_and_bounded(self):
+        for phrase,count in [('Observed yesterday. The rate was 16.5%.',0),('Will it happen? '*30,8)]:
+            response={'article_text':phrase,'analysis_scope':{'truncated':False,'analyzed_words':1,'input_words':1},'entropy':.9,'context_completeness':{'score':.7},'triggered_count':3}
+            r=self.post('propose',{'response':response,'text':phrase,'version':'v30.9'})
+            self.assertEqual(r.status_code,200,r.json)
+            self.assertEqual(len(r.json['candidates']),count)
+            self.assertEqual(r.json['diagnostic']['status'],'advisory')
+            self.assertIsNone(r.json['probability_impact'])
+            self.assertFalse(r.json['external_verification'])
+
+    def test_joint_freeze_review_binds_exact_diagnostic(self):
+        article='The event will occur.'
+        response={'article_text':article,'analysis_scope':{'truncated':False,'analyzed_words':4,'input_words':4},'entropy':.15,'context_completeness':{'score':0},'triggered_count':0}
+        raw=json.dumps(response)
+        obs=self.post('propose',{'response_json':raw,'text':article,'version':'v30.9'}).json['diagnostic']
+        s=source();s['text']=article;s['veritas']=obs
+        payload={'spec':spec([s],[group()]),'joint_review':{'confirmed':False,'response_json':raw,'version':'v30.9'}}
+        self.assertEqual(self.post('freeze',payload).status_code,400)
+        payload['joint_review']['confirmed']=True
+        self.assertEqual(self.post('freeze',payload).status_code,200)
+        s['veritas']['entropy']=.2
+        self.assertEqual(self.post('freeze',payload).status_code,400)
+
     def test_wire_preserves_numeric_types_and_exact_anchor(self):
         r=self.post('freeze',{'spec':spec([source()],[group(lr=4.0)])}).json
         wire=r['bundle_json']

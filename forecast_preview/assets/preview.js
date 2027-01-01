@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 let lang=new URLSearchParams(location.search).get('lang')==='en'?'en':'uk';
 const tr=(uk,en)=>lang==='en'?en:uk;
 let bundle=null,view=null,report=null,reportWire=null,resolutions=[],dirtyBundle=false,dirtyReport=false,busy=false,transfer=null,diagnostic=null,diagnosticText=null,sensorReport=null,sensorCandidate=null;
-let newOpen=false,tab='forecast',pendingSensorLoad=false;
+let newOpen=false,tab='forecast',pendingSensorLoad=false,jointDraft=null,jointWire=null;
 const fmt=n=>typeof n==='number'&&Number.isFinite(n)?n.toFixed(5):'—';
 const pct=n=>typeof n==='number'&&Number.isFinite(n)?(n*100).toFixed(1)+'%':'—';
 const utcValue=()=>new Date().toISOString().slice(0,19);
@@ -37,7 +37,7 @@ function attachBundle(next,isDirty=false){
  render();
 }
 function render(){
- labels();markDiagnostic();
+ labels();markDiagnostic();if(jointDraft)renderJoint();
  if(!view){text('cohort-title',tr('Немає відкритого прогнозу','No open forecast'));return}
  text('cohort-title',view.mode==='synthetic'?tr('Фіктивний контрольний приклад','Fictional control example'):view.cohort_id);
  text('cohort-status',view.mode==='prospective'?tr('Проспективний пакет · час сервера, зовнішній час не підтверджено','Prospective bundle · server timestamp, external time not verified'):tr('Історичний / синтетичний режим · лише читання','Historical / synthetic mode · read only'));
@@ -89,13 +89,16 @@ function clearSource(){
 $('evidence-text').addEventListener('input',()=>{if(diagnostic&&$('evidence-text').value!==diagnosticText){diagnostic=null;diagnosticText=null;markDiagnostic()}});
 $('group-select').addEventListener('change',()=>{$('group-name').disabled=Boolean($('group-select').value);const g=current()?.groups.find(x=>x.id===$('group-select').value);if(g)$('lr').value=String(g.likelihood_ratio)});
 $('new').addEventListener('click',openNew);
-$('demo').addEventListener('click',()=>{if(canReplace())run(async()=>{clearSource();attachBundle(await api('demo'))})});
+$('demo').addEventListener('click',()=>{if(canReplace())run(async()=>{clearSource();resetJoint();attachBundle(await api('demo'))})});
 $('question-select').addEventListener('change',()=>{render();$('resolution-basis').value='';$('first-conclusive').value=''});
 $('new-form').addEventListener('submit',e=>{e.preventDefault();if(!canReplace())return;run(async()=>{
  if(!$('new-form').reportValidity())return;
+ if(jointDraft&&(!diagnostic||$('evidence-text').value!==diagnosticText||!$('joint-review').checked))throw Error(tr('Для спільного прогнозу потрібен незмінний повний текст і явна перевірка.','The joint forecast needs unchanged full evidence and explicit review.'));
  const initial=sourceInput(true),q={id:uid('question'),question:$('question').value.trim(),yes_rule:$('yes-rule').value.trim(),no_rule:$('no-rule').value.trim(),deadline:utcInput($('deadline').value),resolution_source:$('resolution-source').value.trim(),prior:Number($('prior').value)/100,prior_basis:$('prior-basis').value.trim()||'Declared initial estimate; no empirical calibration.',evidence:initial?[initial.source]:[],groups:initial?[initial.group]:[]};
  if(q.prior!==.5&&!$('prior-basis').value.trim())throw Error(tr('Обґрунтуйте prior, якщо він не 50%.','Explain a non-50% prior.'));
- const result=await api('freeze',{spec:{cohort_id:uid('cohort'),mode:'prospective',questions:[q]}});clearSource();attachBundle(result,true);
+ const payload={spec:{cohort_id:uid('cohort'),mode:'prospective',questions:[q]}};
+ if(jointDraft)payload.joint_review={...jointWire,confirmed:$('joint-review').checked};
+ const result=await api('freeze',payload);clearSource();resetJoint();attachBundle(result,true);
 })});
 $('revise-form').addEventListener('submit',e=>{e.preventDefault();if(dirtyReport&&!confirm(tr('Оцінку для старого HEAD ще не збережено. Продовжити?','The report for the old HEAD has not been saved. Continue?')))return;run(async()=>{
  if(!$('revise-form').reportValidity())return;const q=current(),{source,group}=sourceInput(false);
@@ -117,7 +120,7 @@ async function readFile(input,max){return JSON.parse(await rawFile(input,max))}
 $('import-form').addEventListener('submit',e=>{e.preventDefault();if(!canReplace())return;run(async()=>{
  const raw=await rawFile($('import-file'),550000);
  const b={bundle_json:raw,expected_base:$('import-base').value.trim(),expected_head:$('import-head').value.trim()};
- const result=await api('inspect',b);clearSource();attachBundle({bundle_json:result.bundle_json,view:result.view});renderTab('forecast');
+ const result=await api('inspect',b);clearSource();resetJoint();attachBundle({bundle_json:result.bundle_json,view:result.view});renderTab('forecast');
 })});
 try{const raw=sessionStorage.getItem('veritas-foresight-handoff-v1');sessionStorage.removeItem('veritas-foresight-handoff-v1');if(raw){transfer=JSON.parse(raw);$('transfer-panel').hidden=false;text('transfer-summary',(JSON.parse(transfer.response_json)?.article_text?.length||0)+' chars · '+String(transfer.version||'?'))}}catch{}
 $('accept-transfer').addEventListener('click',()=>run(async()=>{
@@ -143,4 +146,45 @@ $('sensor-form').addEventListener('submit',e=>{e.preventDefault();run(async()=>{
 for(const button of document.querySelectorAll('[data-tab]'))button.addEventListener('click',()=>renderTab(button.dataset.tab));
 for(const l of ['uk','en'])$(l).addEventListener('click',()=>{lang=l;render();if(sensorReport)drawSensors()});
 window.addEventListener('beforeunload',event=>{if(dirtyBundle||dirtyReport){event.preventDefault();event.returnValue=''}});
-labels();run(async()=>{attachBundle(await api('demo'));if(transfer)$('transfer-panel').hidden=false});
+function resetJoint(){
+ jointDraft=null;jointWire=null;$('joint-panel').hidden=true;$('joint-review-label').hidden=true;$('joint-review').required=false;$('joint-review').checked=false;
+}
+function renderJoint(){
+ if(!jointDraft)return;
+ const d=jointDraft.diagnostic;
+ text('joint-diagnostic','Veritas '+d.status+' · context '+fmt(d.context_score)+' · entropy '+fmt(d.entropy)+' · SHA256 '+d.input_sha256);
+ const nodes=jointDraft.candidates.map(c=>{
+   const box=el('div',undefined,'entry');
+   box.append(el('p',c.quote),el('small',tr('Згадки дат (не дедлайн): ','Date mentions (not a deadline): ')+(c.date_mentions.join(', ')||'—'),'muted'));
+   const select=el('button',tr('Взяти за основу питання','Use as question basis'));select.type='button';
+   select.addEventListener('click',()=>{
+     // Quoted material remains verbatim: no transformation of negation or attribution.
+     $('question').value=tr('Чи відбудеться подія, описана тут: ','Will the event described here occur: ')+'“'+c.quote+'”';
+     for(const id of ['yes-rule','no-rule','deadline','resolution-source'])$(id).value='';
+     $('joint-review').checked=false;$('question').focus()
+   });box.append(select);return box
+ });
+ if(!nodes.length)nodes.push(el('p',tr('Явної прогнозної фрази не знайдено. Повний сигнал збережено в редакторі; сформулюйте перевірне питання самостійно.','No explicit prospective phrase found. Full evidence is in the editor; define a falsifiable question yourself.'),'muted'));
+ replace('joint-candidates',...nodes);
+}
+$('joint-manual').addEventListener('click',()=>{$('question').value='';$('joint-review').checked=false;$('question').focus()});
+$('joint-discard').addEventListener('click',()=>{resetJoint();clearSource();$('prior').value='50';initTimes();$('question').focus()});
+for(const id of ['question','yes-rule','no-rule','deadline','resolution-source','prior','prior-basis','evidence-text','evidence-origin','evidence-ref','evidence-pub','evidence-known','group-name','group-basis','lr']){
+ $(id).addEventListener('input',()=>{if(jointDraft)$('joint-review').checked=false});
+}
+async function prepareJoint(){
+ const packet=transfer,exact=JSON.parse(packet.response_json).article_text;
+ const r=await api('propose',{response_json:packet.response_json,text:exact,version:packet.version});
+ jointDraft=r;jointWire={response_json:packet.response_json,version:packet.version};openNew();$('joint-panel').hidden=false;$('joint-review-label').hidden=false;$('joint-review').required=true;$('joint-review').checked=false;
+ $('evidence-text').value=exact;diagnostic=r.diagnostic;diagnosticText=exact;
+ // Original URL is a user-submitted reference, not proof of origin.
+ if(typeof packet.source_url==='string'&&/^https?:\/\//i.test(packet.source_url))$('evidence-ref').value=packet.source_url;
+ for(const id of ['deadline','prior','prior-basis','group-basis','evidence-pub','evidence-origin','group-name'])$(id).value='';
+ $('lr').value='1';$('evidence-known').value=utcValue();
+ transfer=null;$('transfer-panel').hidden=true;markDiagnostic();renderJoint();
+ $('joint-panel').scrollIntoView({block:'start'});
+}
+labels();run(async()=>{
+ if(transfer?.joint===true){await prepareJoint();return}
+ attachBundle(await api('demo'));if(transfer)$('transfer-panel').hidden=false
+});

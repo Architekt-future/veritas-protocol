@@ -25,6 +25,14 @@
 <p id="error" role="alert" hidden></p>
 <section id="forecast" class="tab">
  <div class="toolbar"><div><p class="eyebrow" data-uk="КОНТУР ПРОГНОЗУ" data-en="FORECAST CONTRACT">КОНТУР ПРОГНОЗУ</p><h2 id="cohort-title">—</h2><p id="cohort-status" class="muted"></p></div><div class="actions"><button type="button" id="demo" data-uk="Синтетичний приклад" data-en="Synthetic example">Синтетичний приклад</button><button type="button" id="new" class="primary" data-uk="+ Новий прогноз" data-en="+ New forecast">+ Новий прогноз</button></div></div>
+ <section id="joint-panel" class="panel" hidden>
+   <h3 data-uk="Від аналізу до прогнозу" data-en="From analysis to forecast">Від аналізу до прогнозу</h3>
+   <p id="joint-diagnostic" class="muted"></p>
+   <p data-uk="Система виділяє дослівні фрагменти з ознаками майбутнього. Це кандидати, а не підтверджені події; контекст, заперечення й умовність треба перевірити." data-en="The system extracts exact excerpts with prospective language. These are candidates, not verified events; review attribution, negation, and conditions.">Система виділяє дослівні фрагменти з ознаками майбутнього. Це кандидати, а не підтверджені події; контекст, заперечення й умовність треба перевірити.</p>
+   <div id="joint-candidates"></div>
+   <button id="joint-manual" type="button" data-uk="Сформулювати своє питання" data-en="Define my own question">Сформулювати своє питання</button>
+   <button id="joint-discard" type="button" data-uk="Вийти з інтегрованого режиму" data-en="Leave integrated mode">Вийти з інтегрованого режиму</button>
+ </section>
  <div id="new-panel" class="panel" hidden>
    <h3 data-uk="Зафіксувати початковий контракт" data-en="Freeze an initial contract">Зафіксувати початковий контракт</h3>
    <p class="muted" data-uk="Терміни в UTC. Початковий прогноз буде датовано серверним часом; доказ має бути відомий до нього." data-en="Times are UTC. The initial forecast is timestamped by the server; evidence must be known by then.">Терміни в UTC. Початковий прогноз буде датовано серверним часом; доказ має бути відомий до нього.</p>
@@ -35,6 +43,7 @@
    <div class="cols"><label><span data-uk="Початкова ймовірність, %" data-en="Prior probability, %">Початкова ймовірність, %</span><input id="prior" type="number" min="1" max="99" step=".1" value="50" required></label><label><span data-uk="Підстава початкової оцінки" data-en="Basis for prior">Підстава початкової оцінки</span><input id="prior-basis" maxlength="1000"></label></div>
    <p class="muted" data-uk="Можна спочатку зафіксувати лише prior, а потім додавати матеріальні докази. Або додати нижче один вихідний сигнал." data-en="Freeze the prior alone and add material evidence later, or include one initial signal below.">Можна спочатку зафіксувати лише prior, а потім додавати матеріальні докази. Або додати нижче один вихідний сигнал.</p>
    <div id="source-slot-initial"></div>
+   <label id="joint-review-label" class="checkbox" hidden><input type="checkbox" id="joint-review"><span data-uk="Я перевірив(ла) гіпотезу, джерело, дату, правила результату й оцінку. Діагностика Veritas не є доказом істини або ймовірністю." data-en="I reviewed the hypothesis, origin, timing, outcome rules, and estimate. The Veritas diagnostic is not truth or a probability.">Я перевірив(ла) гіпотезу, джерело, дату, правила результату й оцінку. Діагностика Veritas не є доказом істини або ймовірністю.</span></label>
    <button id="freeze" class="primary" type="submit" data-uk="Зафіксувати" data-en="Freeze contract">Зафіксувати</button>
    </form>
  </div>
