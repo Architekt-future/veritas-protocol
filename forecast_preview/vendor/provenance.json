@@ -1,0 +1,32 @@
+{
+  "repo": "https://github.com/Architekt-future/veritas-foresight",
+  "ref": "f3fb7a40e06996b9ba9cef914e8a6ae2356ff80a",
+  "license": "MIT",
+  "adaptation": "Only relative intra-package imports; no algorithm changes.",
+  "files": {
+    "foresight_forecast.py": {
+      "upstream_sha256": "d515b0be463961d9259c12c6197642e25da0b2ef547120009825aed2ac84b5cf",
+      "vendored_sha256": "7533cbfa0f4afcd618b47a5d95d7db4dc284a638b8128be0d728f10f734992e5"
+    },
+    "foresight_revision.py": {
+      "upstream_sha256": "db27826cdd81e416eec3a7b9a0bc5ae5a2d8094ae4859053308ac57adfee8f7a",
+      "vendored_sha256": "63c075c83ddff5c2a544ca81f7c275f6e6786736ff9869f88911965470ce2b9d"
+    },
+    "foresight_sensors.py": {
+      "upstream_sha256": "84ba5f4103ef44024a7252c96650487a4cb35b7ed676439aaabafa502f0d6799",
+      "vendored_sha256": "4e70ca667112897e605fe5abbea88a4d817df8482dee52b57165d0de5d7836d1"
+    },
+    "foresight_evidence_audit.py": {
+      "upstream_sha256": "2251747b607b616e87c897c3674d0b4e37cdc20b00802c47adab35d5eef88d11",
+      "vendored_sha256": "a28f2cd09b50613dec3640e47bb68fa654d2c4f4959c396dc5fce3ba0229b0b4"
+    },
+    "foresight_engine.py": {
+      "upstream_sha256": "411ba0ec9b0067c55e9b47af87424e244fe2ad7ff92f2c69d2fff09e148ceed7",
+      "vendored_sha256": "694e201f61613ecaa17a70513e57459d6535c1ea52af76d18605865b35c91478"
+    },
+    "foresight_matching.py": {
+      "upstream_sha256": "e669aa3c411e89de0d7d07a285f1baaebef0b484c37ea28715a0151fb14c075b",
+      "vendored_sha256": "e669aa3c411e89de0d7d07a285f1baaebef0b484c37ea28715a0151fb14c075b"
+    }
+  }
+}

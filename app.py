@@ -92,6 +92,11 @@ from witness_evidence_review import (RULES_UK, RULES_EN, evidence_review,
 app = Flask(__name__)
 CORS(app)
 
+# Explicit opt-in; disabled installations retain the original terminal and routes.
+if os.environ.get('VERITAS_FORESIGHT_PREVIEW') == '1':
+    from forecast_preview import install as _install_forecast_preview
+    _install_forecast_preview(app)
+
 # v20.6: ЄДИНИЙ спільний список маркерів "кінця статті" (сайдбар/тизери/
 # paywall-хвіст), що використовується І до Jina fallback, І після нього.
 # Раніше було ДВА окремі списки (SIDEBAR_BOUNDARY_MARKERS до Jina,
@@ -1369,7 +1374,13 @@ def compute_influence_tier(result):
 def home():
     """Serve the HTML interface"""
     try:
-        response = send_file('index.html')
+        if app.config.get('FORESIGHT_PREVIEW_ENABLED'):
+            from forecast_preview import home_html
+            from pathlib import Path
+            from flask import Response
+            response = Response(home_html(Path(app.root_path, 'index.html').read_text(encoding='utf-8'), APP_VERSION), mimetype='text/html')
+        else:
+            response = send_file('index.html')
         response.headers['Cache-Control'] = 'no-cache, no-store, must-revalidate'
         response.headers['Pragma'] = 'no-cache'
         response.headers['Expires'] = '0'
