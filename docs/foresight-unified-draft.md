@@ -36,9 +36,8 @@ P01 access, paid inference, model-derived probability, automatic authorization,
 or transfer of weather-specific sensor weights. The feature-gate stays off by
 default. Historical demo and existing manual handoff continue to work.
 
-The user approved deployment of v40.0 to the existing Render service. No new
-Zenodo archive is included in this deployment; the terminal identifies its
-previous published v30.9 archive.
+The user approved deployment of v40.0 to the existing Render service, followed
+by publication of the v40.0 research archive. [Version DOI](https://doi.org/10.5281/zenodo.25877231).
 
 ## Local verification on the v30.9 base
 

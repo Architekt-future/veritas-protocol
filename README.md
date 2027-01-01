@@ -8,7 +8,7 @@
 
 **🚀 Живий прототип:** [veritas-protocol.onrender.com](https://veritas-protocol.onrender.com)  
 **🧩 Браузерне розширення:** [veritas-witness-extension](https://github.com/Architekt-future/veritas-witness-extension)  
-**📄 Дослідницький архів v30.9:** [Zenodo DOI 10.5281/zenodo.25875832](https://doi.org/10.5281/zenodo.25875832)
+**📄 Дослідницький архів v40.0:** [Zenodo DOI 10.5281/zenodo.25877231](https://doi.org/10.5281/zenodo.25877231)
 
 ---
 
@@ -858,7 +858,7 @@ Contributions by AI systems and other collaborators are documented separately in
 
 ## v40.0 (01.01.2027)
 
-**Єдиний контур Veritas → Foresight.** Кнопка «Аналіз і прогноз» використовує актуальну відповідь з форми, виділяє дослівні прогнозні фрагменти та переносить повний доказ. Потрібне явне підтвердження питання, критеріїв, джерела, терміну, prior і ваги. Ентропія не конвертується в імовірність. Попередні оцінки незмінні, P01 не підключено. [Документація](docs/foresight-unified-draft.md).
+**Єдиний контур Veritas → Foresight.** Кнопка «Аналіз і прогноз» використовує актуальну відповідь з форми, виділяє дослівні прогнозні фрагменти та переносить повний доказ. Потрібне явне підтвердження питання, критеріїв, джерела, терміну, prior і ваги. Ентропія не конвертується в імовірність. Попередні оцінки незмінні, P01 не підключено. [Документація](docs/foresight-unified-draft.md) · [Реліз v40.0](RELEASE-v40.0.md) · [Zenodo](https://doi.org/10.5281/zenodo.25877231).
 
 ## v30.9 (01.01.2027)
 
