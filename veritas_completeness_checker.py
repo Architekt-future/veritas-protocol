@@ -104,7 +104,6 @@ class ContextCompletenessChecker:
         has_actor = self._any_match(self.actor_patterns, text_lower)
         has_causation = self._any_match(self.causation_patterns, text_lower)
         has_consequence = self._any_match(self.consequence_patterns, text_lower)
-        has_source = self._has_source_signal(text)
         # Establish eligible claims once. Bare words inside questions, bounded
         # scenarios, cited titles or explicitly qualified propositions are
         # not enough to demand unrelated causal/consequential context.
@@ -122,6 +121,7 @@ class ContextCompletenessChecker:
              'claim_excerpt': self._excerpt(c[2])}
             for c in scope_candidates
         ]
+        has_source = self._has_source_signal(text) or self._has_linked_attribution(text, candidates)
         has_strong_claim = bool(candidates)
         first_claim = self._excerpt(candidates[0][2]) if candidates else None
 
@@ -920,6 +920,9 @@ class ContextCompletenessChecker:
             or self._scoped_universal_configuration(match, clause)
             or self._contextual_qualification(match, clause, prev, following)
             or self._normative_symmetry(match, clause, sentences, index)
+            or self._audit_grounds_cue(match, clause)
+            or self._separate_dimensions_cue(match, clause, prev)
+            or self._idealized_model_cue(match, clause, prev, following)
             or self._methodological_scope(match, clause, prev, following)
             or self._criterion_distinction(match, clause, prev)
             or self._bounded_recognition_or_method(match, clause, sentences, index)
@@ -937,6 +940,58 @@ class ContextCompletenessChecker:
                      or self._ability_before_object.search(prefix)
                      or self._negated_proposal_before_object.search(prefix)))
         )
+
+    # "All grounds to request an audit" expresses a normative/epistemic
+    # position, not universal conduct. Only qualify the quantifier before
+    # grounds; explicit claims elsewhere in the clause keep their own cues.
+    _audit_grounds = re.compile(
+        r'^\s*(?:(?:зате|але|проте|однак|натомість)\s+)?(?:ми\s+)?'
+        r'маємо\s+(?P<cue>всі)\s+підстави\s+(?:вимагати|просити|ініціювати)\s+'
+        r'(?:перевірки|аудиту|перегляду|уточнення)\s+[^;.!?]+[.!…]?$|'
+        r'^\s*(?:(?:but|however|instead)\s*,?\s+)?we\s+have\s+(?P<cue_en>all)\s+'
+        r'(?:grounds|reasons)\s+to\s+(?:request|call\s+for|demand)\s+'
+        r'(?:an?\s+|the\s+)?(?:review|audit|verification|test|assessment)\s+[^;.!?]+[.!…]?$', re.I)
+
+    def _audit_grounds_cue(self, match, clause):
+        shape = self._audit_grounds.fullmatch(clause)
+        return bool(shape and any(shape.span(name) == match.span()
+                                  for name in ('cue', 'cue_en')))
+
+    # Explicitly distinguished dimensions need not rise/fall in lockstep.
+    # Require the paired negated occurrence/obligation and the immediately
+    # preceding distinction; do not treat "not all" as a general exemption.
+    _distinct_dimensions = re.compile(
+        r'\b(?:різні\s+питання|окремі\s+(?:питання|виміри|категорії)|'
+        r'distinct\s+(?:questions|dimensions|categories)|separate\s+(?:questions|dimensions|categories))[.!…]?$', re.I)
+    _not_in_lockstep = re.compile(
+        r"^вони\s+не\s+(?:з[’'ʼ]являються|виникають)\s+(?P<first>всі)\s+разом\s+"
+        r"і\s+не\s+мають\s+(?:зникати|припинятися)\s+(?P<second>всі)\s+разом[.!…]?$|"
+        r'^they\s+do\s+not\s+(?:arise|appear)\s+(?P<first_en>all)\s+together\s+and\s+'
+        r'(?:need|should)\s+not\s+(?:disappear|end)\s+(?P<second_en>all)\s+together[.!…]?$', re.I)
+
+    def _separate_dimensions_cue(self, match, clause, prev):
+        shape = self._not_in_lockstep.fullmatch(clause)
+        return bool(shape and self._distinct_dimensions.search(prev)
+                    and any(shape.span(name) == match.span()
+                            for name in ('first','second','first_en','second_en')))
+
+    # In a local explicitly counterfactual idealization, perfection is an
+    # assumption for the model, not an observed characteristic of the actor.
+    # Require both a subjunctive modelling setup and explicit reality contrast.
+    _model_setup = re.compile(
+        r'^[^;.!?]+?\bбув\s+би\s+[^;.!?]+?\s+для\s+моделювання[.!…]?$|'
+        r'^[^;.!?]+?\bwould\s+be\s+[^;.!?]+?\s+for\s+model(?:l)?ing[.!…]?$',re.I)
+    _model_subject = re.compile(r'^\s*(?:він|вона|воно|it|he|she)\b',re.I)
+    _reality_contrast = re.compile(
+        r'^\s*(?:(?:на\s+жаль|але|однак)\s*,?\s+)?у\s+реальності\b|'
+        r'^\s*(?:(?:unfortunately|but|however)\s*,?\s+)?in\s+reality\b',re.I)
+
+    def _idealized_model_cue(self, match, clause, prev, following):
+        return bool(match.group().casefold() in {'завжди','always'}
+                    and self._model_setup.fullmatch(prev)
+                    and self._model_subject.match(clause)
+                    and re.match(r'^\s+(?:правильно\s+(?:вирішує|визначає)|correctly\s+(?:decides|determines))\b', clause[match.end():], re.I)
+                    and self._reality_contrast.match(following))
 
     # Generic epistemic background: a human need for knowledge beyond
     # firsthand experience. This is a scope check, not an exemption by
@@ -1126,6 +1181,30 @@ class ContextCompletenessChecker:
         r'^\s*(?::\s*)?(?:не\s+(?:наведено|зазначено|вказано|названо|встановлено|'
         r'ідентифіковано|відоме)|відсутн[єяі]|невідом[еа]|'
         r'(?:is\s+)?(?:not\s+(?:cited|provided|named|identified)|unknown|absent))\b', re.I)
+
+    _labelled_reference = re.compile(
+        r'(?<!!)\[[^\]\n]+\]\(https?://(?:[a-z0-9-]+\.)+[a-z]{2,}'
+        r'(?::\d+)?(?:/[^\s<>]*?)?\)', re.I)
+
+    # A descriptive hyperlink alone does not establish a source for an
+    # unrelated allegation. Recognize links only in an explicit attribution
+    # construction; if strong claims remain, each must have that construction
+    # in its own clause. This does not verify the linked content.
+    _linked_attribution_prefix = re.compile(
+        r'\b(?:опублікував|опублікувала|опублікували|оприлюднив|оприлюднила|'
+        r'оприлюднили|за|published|released|according\s+to|as\s+reported\s+by|'
+        r'citing|per)\s+$',re.I)
+
+    def _linked_attribution_in(self, clause: str) -> bool:
+        return any(self._linked_attribution_prefix.search(clause[:ref.start()])
+                   for ref in self._labelled_reference.finditer(clause))
+
+    def _has_linked_attribution(self, text: str, candidates) -> bool:
+        if candidates:
+            return all(self._linked_attribution_in(clause)
+                       for _, _, clause, _ in candidates)
+        return any(self._linked_attribution_in(sentence)
+                   for sentence in self._sentence_break.split(text))
 
     def _has_source_signal(self, text: str) -> bool:
         if self._any_match(self.document_reference_patterns, text):
