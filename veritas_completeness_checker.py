@@ -920,6 +920,7 @@ class ContextCompletenessChecker:
             or self._scoped_universal_configuration(match, clause)
             or self._contextual_qualification(match, clause, prev, following)
             or self._normative_symmetry(match, clause, sentences, index)
+            or self._counterexample_scope(match, clause)
             or self._audit_grounds_cue(match, clause)
             or self._separate_dimensions_cue(match, clause, prev)
             or self._idealized_model_cue(match, clause, prev, following)
@@ -940,6 +941,31 @@ class ContextCompletenessChecker:
                      or self._ability_before_object.search(prefix)
                      or self._negated_proposal_before_object.search(prefix)))
         )
+
+    # A counterexample rejects the embedded proposition; it does not assert
+    # its universal temporal cue. Restrict qualification to a single,
+    # explicit subordinate proposition, not a generic disclaimer or a
+    # coordinated/independent categorical assertion.
+    _counterexample_to_assumption = re.compile(
+        r'^\s*це\s+(?:(?:важливий|конкретний|прямий)\s+)?контрприклад\s+'
+        r'до\s+припущення,\s*що\s+[^,;:.!?]+?\s+(?P<uk>завжди|ніколи)\s+[^,;:.!?]+[.!…]?$|'
+        r'^\s*this\s+is\s+(?:an?\s+)(?:(?:important|concrete|direct)\s+)?counterexample\s+'
+        r'to\s+the\s+assumption\s+that\s+[^,;:.!?]+?\s+(?P<en>always|never)\s+[^,;:.!?]+[.!…]?$', re.I)
+    _embedded_coordination = re.compile(r'\b(?:і|й|та|або|and|or|but|але|проте|однак)\b',re.I)
+
+    def _counterexample_scope(self, match, clause):
+        shape = self._counterexample_to_assumption.fullmatch(clause)
+        if not shape:
+            return False
+        cue = 'uk' if shape['uk'] is not None else 'en'
+        if shape.span(cue) != match.span():
+            return False
+        # A conjunction after the embedded temporal cue may introduce a
+        # different claim. When uncertain, keep the advisory.
+        if self._embedded_coordination.search(clause[match.end():]):
+            return False
+        return sum(1 for pattern in self.strong_claim_patterns
+                   for _ in re.finditer(pattern, clause,re.I)) == 1
 
     # "All grounds to request an audit" expresses a normative/epistemic
     # position, not universal conduct. Only qualify the quantifier before
