@@ -1,0 +1,379 @@
+{
+  "schema": 1,
+  "cases": [
+    {
+      "id": "attributed-uk",
+      "text": "За [оригінальним звітом](https://example.org/report), уряд завжди приховує докази. У повідомленні описано загальні процедури громади, різні матеріали, публічні витрати і подальші адміністративні рішення, які можуть бути предметом порівняння під час наступного детального дослідження та незалежного аудиту.",
+      "text_sha256": "7d7bb84984a8e97a7cb765204e09547bb8fa017e653d49b068d8d9097ce31e00",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION"
+      ],
+      "role": "target",
+      "rationale": "Attribution removes SOURCE only; it is not evidence that the proposition is true.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "strong-uk",
+      "text": "Уряд завжди приховує докази. У повідомленні описано загальні процедури громади, різні матеріали, публічні витрати і подальші адміністративні рішення, які можуть бути предметом порівняння під час наступного детального дослідження та незалежного аудиту.",
+      "text_sha256": "9e304b7260931a57c49d4e79a24d011f93d12479c250082dc8b9e5dadffbdc4d",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "role": "preserve",
+      "rationale": "Unqualified claim without attribution.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "strong-en",
+      "text": "The government always hides evidence. The report describes public administration, regulatory standards, available documentation and further public spending during the investigation and compares different administrative procedures to evaluate costs and risks.",
+      "text_sha256": "93d536fddbbef94378a049883a7e887af29c3db81d0a1cb43bc5106e58d73794",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "CONSEQUENCES"
+      ],
+      "role": "preserve",
+      "rationale": "Preserve actual English universal claim.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "mixed-uk",
+      "text": "Маємо всі підстави вимагати перевірки правила, але оператор завжди приховує докази. У повідомленні описано загальні процедури громади, різні матеріали, публічні витрати і подальші адміністративні рішення, які можуть бути предметом порівняння під час наступного детального дослідження та незалежного аудиту.",
+      "text_sha256": "1eb6f19007696417c4d5b73663f4710347ecec42dc3927632d144c5824dd7968",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION"
+      ],
+      "role": "preserve",
+      "rationale": "Normative demand cannot silence separate strong assertion.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "mixed-en",
+      "text": "We have all grounds to request an audit of the decision, but the operator always hides evidence. The report describes public administration, regulatory standards, available documentation and further public spending during the investigation and compares different administrative procedures to evaluate costs and risks.",
+      "text_sha256": "1b108d2279f8da1582fe2c9fe9355c7962a59af729f53314d4d5ada43a5406c7",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "CONSEQUENCES"
+      ],
+      "role": "preserve",
+      "rationale": "English mixed assertion remains.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "unrelated-link",
+      "text": "Уряд завжди приховує докази. У повідомленні описано загальні процедури громади, різні матеріали, публічні витрати і подальші адміністративні рішення, які можуть бути предметом порівняння під час наступного детального дослідження та незалежного аудиту. Компанія опублікувала [прогноз погоди](https://example.org/weather).",
+      "text_sha256": "35ac92eca924449680735994fc420b6c952814f267d3e72636a42e6ce62e485f",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "role": "preserve",
+      "rationale": "Separate link is not attribution.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "missing-source",
+      "text": "Уряд завжди приховує докази. У повідомленні описано загальні процедури громади, різні матеріали, публічні витрати і подальші адміністративні рішення, які можуть бути предметом порівняння під час наступного детального дослідження та незалежного аудиту. Джерело не наведено.",
+      "text_sha256": "ffd193d3b0afe68156c3318b5911c4e7ad7540de50aa47cf03a6883a610a5566",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "role": "preserve",
+      "rationale": "Mention of missing source is not a source.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "fake-counter",
+      "text": "Уряд завжди приховує докази. У повідомленні описано загальні процедури громади, різні матеріали, публічні витрати і подальші адміністративні рішення, які можуть бути предметом порівняння під час наступного детального дослідження та незалежного аудиту. Див. https://example.org/critics/уряд-завжди-приховує-докази.",
+      "text_sha256": "4d3ec419cb59bcfa5e7f9d0374c34f8679b1d721c9480aefc73c7cd2899ad140",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "role": "preserve",
+      "rationale": "URL path is not a counter-position.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "real-counter",
+      "text": "Уряд завжди приховує докази. Критики заперечують, що уряд приховує докази. У повідомленні описано загальні процедури громади, різні матеріали, публічні витрати і подальші адміністративні рішення, які можуть бути предметом порівняння під час наступного детального дослідження та незалежного аудиту.",
+      "text_sha256": "de05ffd95330bcb559b03f7dcda665acb7ddf2eda798a9eaa03f31d0577d5d44",
+      "expected_dimensions": [
+        "CAUSATION",
+        "SOURCE"
+      ],
+      "role": "preserve",
+      "rationale": "Recognize explicitly stated objection.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "actual-model",
+      "text": "Офіційний контролер зручний для моделювання. Він завжди правильно вирішує, кому слід дозволити діяти. На жаль, у реальності все інакше. У повідомленні описано загальні процедури громади, різні матеріали, публічні витрати і подальші адміністративні рішення, які можуть бути предметом порівняння під час наступного детального дослідження та незалежного аудиту.",
+      "text_sha256": "c2a305bddeae9f24155e0a0b98a0d21f6228c8ec3521efd538e5f3c3064ecff5",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION",
+        "CAUSATION"
+      ],
+      "role": "preserve",
+      "rationale": "Actual controller not a hypothetical model.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "short-uk",
+      "text": "Ми маємо всі підстави вимагати перевірки правила.",
+      "text_sha256": "de82cfd2029ed51f5d2bc67206cd3c627a8aecd2a9027303a1f0e63ffb9ef3f2",
+      "expected_dimensions": [],
+      "role": "preserve",
+      "rationale": "Short normative text remains unflagged.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "short-en",
+      "text": "We have all grounds to request an audit of this procedure.",
+      "text_sha256": "6ded72026694167af220b99b21745956395b0eb2962a8329a5c41a0bae705a78",
+      "expected_dimensions": [],
+      "role": "preserve",
+      "rationale": "Short normative text remains unflagged.",
+      "provenance": "synthetic control derived from documented 47ea278 correction; not a production log label"
+    },
+    {
+      "id": "rejected-assumption-uk",
+      "text": "Це важливий контрприклад до припущення, що оператор завжди закриває доступ до документів. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "f8f2b90531be5819eb09de9ca5d2ed0494a62b15894e1b1fc4dc17a80bc94b20",
+      "expected_dimensions": [],
+      "role": "target",
+      "rationale": "The universal proposition is explicitly rejected as an assumption, not asserted.",
+      "provenance": "Synthetic reduced fixture of confirmed discovery in published article 'Від речі до кріпака II', context checker 47ea278; expectations frozen before candidate edit."
+    },
+    {
+      "id": "asserted-assumption-uk",
+      "text": "Оператор завжди закриває доступ до документів. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "cf44ce10e0ab048f3f7e4d05084a95ebf7f59ed6a01b87b2768e5e404e4f2222",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "Same claim asserted without a counterexample or alternative.",
+      "provenance": "Synthetic reduced fixture of confirmed discovery in published article 'Від речі до кріпака II', context checker 47ea278; expectations frozen before candidate edit."
+    },
+    {
+      "id": "independent-assertion-uk",
+      "text": "Це важливий контрприклад до припущення, що оператор завжди закриває доступ до документів, але уряд завжди приховує докази. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "5471fb3eb4371d70823199b09a02c4ff71b376e567198fdb34766a304986af65",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "Separate strong assertion still warrants a counterposition.",
+      "provenance": "Synthetic reduced fixture of confirmed discovery in published article 'Від речі до кріпака II', context checker 47ea278; expectations frozen before candidate edit."
+    },
+    {
+      "id": "vague-counterexample-uk",
+      "text": "Це важливий контрприклад. Оператор завжди закриває доступ до документів. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "60cd36b6b904d01caa66b52015f63e5ef2b77c2fab09b281932097f49da34721",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "Generic disclaimer does not qualify independent assertion.",
+      "provenance": "Synthetic reduced fixture of confirmed discovery in published article 'Від речі до кріпака II', context checker 47ea278; expectations frozen before candidate edit."
+    },
+    {
+      "id": "rejected-assumption-en",
+      "text": "This is a counterexample to the assumption that the operator always hides evidence. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "e40b613998fae29cbb765cf0f89b7dfbd877d12d653a3a11ac585fb761618032",
+      "expected_dimensions": [],
+      "role": "target",
+      "rationale": "English explicit counterexample rejects the embedded universal proposition.",
+      "provenance": "Synthetic reduced fixture of confirmed discovery in published article 'Від речі до кріпака II', context checker 47ea278; expectations frozen before candidate edit."
+    },
+    {
+      "id": "asserted-assumption-en",
+      "text": "The operator always hides evidence. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "7096016b2becd116c43e6341cd67d7176ad13ba8341d9579ead4fdc105269e5c",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "English unqualified assertion remains eligible.",
+      "provenance": "Synthetic reduced fixture of confirmed discovery in published article 'Від речі до кріпака II', context checker 47ea278; expectations frozen before candidate edit."
+    },
+    {
+      "id": "finite-link-transfer-uk",
+      "text": "Перед публікацією продовження редакторка відкрила повну редакцію, перенесла текст і всі дев’ять посилань до спільної бібліотеки та звірила новизну. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "403fb3090b773b2665e32472fc5a29206f682a8c4d4866c8ba87c620258aab52",
+      "expected_dimensions": [],
+      "role": "target",
+      "rationale": "The cue scopes a numbered set of hyperlinks transferred to a library in a particular completed action. It is not a claim about all actors, conduct, or links generally.",
+      "provenance": "Reviewed synthetic control for bounded archival link transfer; expectation frozen before changing candidate; originating published article «Усі автори рівні, але деякі індексуються II» (LinkedIn, 02.01.2027, slug 3bh5e)."
+    },
+    {
+      "id": "finite-link-copy-uk",
+      "text": "Редактор скопіював всі 12 посилань у репозиторій. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "7becbda9ea183492a8d0f16bb4f2203b762ddf7d50af2cb494c2b41b5b15669d",
+      "expected_dimensions": [],
+      "role": "target",
+      "rationale": "Finite numbered link set and completed copying action to a repository.",
+      "provenance": "Reviewed synthetic control for bounded archival link transfer; expectation frozen before changing candidate; originating published article «Усі автори рівні, але деякі індексуються II» (LinkedIn, 02.01.2027, slug 3bh5e)."
+    },
+    {
+      "id": "finite-link-copy-en",
+      "text": "The editor copied the text and all nine links into the public archive. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "c03da6f74bed38b2592d7bfb6e3306bdf759f7a30320a253ad6ac9b64d12e04b",
+      "expected_dimensions": [],
+      "role": "target",
+      "rationale": "English counterpart to bounded archival transfer.",
+      "provenance": "Reviewed synthetic control for bounded archival link transfer; expectation frozen before changing candidate; originating published article «Усі автори рівні, але деякі індексуються II» (LinkedIn, 02.01.2027, slug 3bh5e)."
+    },
+    {
+      "id": "finite-link-transfer-mixed",
+      "text": "Редактор переніс всі 9 посилань до архіву та завжди приховує докази. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "491d0d6cc255c6d7638e27d83397ad5baf9d9193ef95a5adf389cbcb547cd594",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "Second independent universal claim retains eligibility even in the same clause.",
+      "provenance": "Reviewed synthetic control for bounded archival link transfer; expectation frozen before changing candidate; originating published article «Усі автори рівні, але деякі індексуються II» (LinkedIn, 02.01.2027, slug 3bh5e)."
+    },
+    {
+      "id": "finite-link-transfer-unbounded",
+      "text": "Редактор переніс всі посилання до архіву. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "cb0410824f05c5bc7a484d447586e4d013fe3041f11590024eaac1d454c3bada",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "Do not infer finite set from noun and past verb without an explicit count.",
+      "provenance": "Reviewed synthetic control for bounded archival link transfer; expectation frozen before changing candidate; originating published article «Усі автори рівні, але деякі індексуються II» (LinkedIn, 02.01.2027, slug 3bh5e)."
+    },
+    {
+      "id": "finite-link-promotion",
+      "text": "Всі дев’ять посилань підтверджують причетність установи до шахрайства. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "4208221e64de5fa9a2e6224d20d75e44cfdd76b30876a2b5cf49379f139fded2",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "Numbered source set is not itself a grounded verdict or archival operation.",
+      "provenance": "Reviewed synthetic control for bounded archival link transfer; expectation frozen before changing candidate; originating published article «Усі автори рівні, але деякі індексуються II» (LinkedIn, 02.01.2027, slug 3bh5e)."
+    },
+    {
+      "id": "finite-link-blocked",
+      "text": "Оператор заблокував всі дев’ять посилань до архіву. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "fec23df54f42e01ec8e9afc1628f3c386422d092f88b388001a2624841d0e3f7",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "Blocking access is not a copy or transfer operation.",
+      "provenance": "Reviewed synthetic control for bounded archival link transfer; expectation frozen before changing candidate; originating published article «Усі автори рівні, але деякі індексуються II» (LinkedIn, 02.01.2027, slug 3bh5e)."
+    },
+    {
+      "id": "finite-link-copy-nonarchive",
+      "text": "Редактор скопіював всі 12 посилань до чужого акаунта. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "2c1ef3609d033d170230c8a2fd45f0d2f5d8d6f6d42c45b6b2f444955228629f",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "Do not waive arbitrary destinations; bounded archival action is the narrow correction.",
+      "provenance": "Reviewed synthetic control for bounded archival link transfer; expectation frozen before changing candidate; originating published article «Усі автори рівні, але деякі індексуються II» (LinkedIn, 02.01.2027, slug 3bh5e)."
+    },
+    {
+      "id": "finite-link-en-mixed",
+      "text": "The editor copied all nine links into the public archive and always hides evidence. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "6098c4b1fd74c85166c1e637897fc9c0b75410d7290a65de879b3ecf9e0d0730",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "The archival action does not waive an independent English universal claim.",
+      "provenance": "Reviewed synthetic control for bounded archival link transfer; expectation frozen before changing candidate; originating published article «Усі автори рівні, але деякі індексуються II» (LinkedIn, 02.01.2027, slug 3bh5e)."
+    },
+    {
+      "id": "finite-link-en-assertion",
+      "text": "All nine links prove the operator acted illegally. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "532274e716501ce21043530d1bb228b502156999f57f7a1bd4094d9c2f2440df",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "Quantified evidentiary sufficiency is not a completed archival operation.",
+      "provenance": "Reviewed synthetic control for bounded archival link transfer; expectation frozen before changing candidate; originating published article «Усі автори рівні, але деякі індексуються II» (LinkedIn, 02.01.2027, slug 3bh5e)."
+    },
+    {
+      "id": "author-equality-operational-contrast",
+      "text": "Зрештою, всі автори рівні. А от ступінь незалежності їхньої бібліотеки — це вже не декларація, а характеристика її архітектури. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "f458756e78f0dba5bcbc9529668b091f4e347f4c9d74595922fdb7385ce0633e",
+      "expected_dimensions": [],
+      "role": "target",
+      "rationale": "Immediate operational contrast to equality rhetoric distinguishes declarative equality from architecture-derived independence; same group is connected by possessive pronoun. Not an empirical universal claim in isolation.",
+      "provenance": "Additional reviewed synthetic fixture after revealing the next advisory in complete published article «Усі автори рівні, але деякі індексуються II» (LinkedIn, 02.01.2027, slug 3bh5e); appended/frozen before adjusting equality contrast scope."
+    },
+    {
+      "id": "author-equality-alone",
+      "text": "Зрештою, всі автори рівні. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "049814f78a3b7dcd47fcc6ead90c72c9cd312545a34f12741ee7874eaa2ce404",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "Standalone assertion remains eligible.",
+      "provenance": "Additional reviewed synthetic fixture after revealing the next advisory in complete published article «Усі автори рівні, але деякі індексуються II» (LinkedIn, 02.01.2027, slug 3bh5e); appended/frozen before adjusting equality contrast scope."
+    },
+    {
+      "id": "author-equality-remote",
+      "text": "Зрештою, всі автори рівні. Редактор продовжив опис. А от ступінь незалежності їхньої бібліотеки — це вже не декларація, а характеристика її архітектури. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "16b827b0859bedd5c16edf5fbc7f8a27cd42a58943515eaca345e9ad40c54fa1",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "A remote operational contrast must not qualify the earlier cue.",
+      "provenance": "Additional reviewed synthetic fixture after revealing the next advisory in complete published article «Усі автори рівні, але деякі індексуються II» (LinkedIn, 02.01.2027, slug 3bh5e); appended/frozen before adjusting equality contrast scope."
+    },
+    {
+      "id": "author-equality-unrelated",
+      "text": "Зрештою, всі чиновники рівні. А от ступінь незалежності їхньої бібліотеки — це вже не декларація, а характеристика її архітектури. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "7bba86e641a51a8cad44a7d30830c3e6a058588c949b7f4a5572b689197ebb99",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "Do not attach a library-architecture contrast to an unrelated subject.",
+      "provenance": "Additional reviewed synthetic fixture after revealing the next advisory in complete published article «Усі автори рівні, але деякі індексуються II» (LinkedIn, 02.01.2027, slug 3bh5e); appended/frozen before adjusting equality contrast scope."
+    },
+    {
+      "id": "author-equality-generic",
+      "text": "Зрештою, всі автори рівні. А от незалежність бібліотеки важлива. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "9da918c65fb25eedab727eeffcb0a54d62df86d1746db73e3320e8e7a4133c65",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "A generic remark lacks an explicit declaration-versus-operational contrast.",
+      "provenance": "Additional reviewed synthetic fixture after revealing the next advisory in complete published article «Усі автори рівні, але деякі індексуються II» (LinkedIn, 02.01.2027, slug 3bh5e); appended/frozen before adjusting equality contrast scope."
+    },
+    {
+      "id": "author-equality-active-claim",
+      "text": "Зрештою, всі автори рівні. А от ступінь незалежності їхньої бібліотеки — це вже не декларація, а характеристика її архітектури. Оператор завжди приховує докази. За даними звіту, описано процедури нагляду, витрати та результати роботи установи, бо дослідження має оцінити доступність документів і наслідки рішень.",
+      "text_sha256": "9f72cd39f4687f32468599bd29c40332c7299750b88acb5438919af949834a87",
+      "expected_dimensions": [
+        "ALTERNATIVE POSITION"
+      ],
+      "role": "preserve",
+      "rationale": "Independent categorical assertion remains eligible after an equality contrast.",
+      "provenance": "Additional reviewed synthetic fixture after revealing the next advisory in complete published article «Усі автори рівні, але деякі індексуються II» (LinkedIn, 02.01.2027, slug 3bh5e); appended/frozen before adjusting equality contrast scope."
+    }
+  ]
+}
