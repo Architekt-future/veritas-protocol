@@ -875,6 +875,34 @@ class ContextCompletenessChecker:
         return bool(shape.span(cue) == match.span()
                     and self._correlation_antecedent.fullmatch(sentences[index - 1]))
 
+    # An explicit denial of an inference may contain multiple embedded
+    # propositions introduced by «що». Qualify only cues inside those
+    # propositions, stopping at an independent coordinated/juxtaposed claim.
+    _inference_denial_intro = re.compile(
+        r'^\s*(?:(?:з|із|зі)\s+(?:цього|цієї|цих)'
+        r'(?:\s+(?:результату|результатів|даних|спостереження|факту))?\s+)?'
+        r'не\s+можна\s+(?:(?:з|із|зі)\s+(?:цього|цієї|цих)'
+        r'(?:\s+(?:результату|результатів|даних|спостереження|факту))?\s+)?'
+        r'(?:вивести|зробити\s+висновок),\s*що\s+', re.I)
+    _embedded_inference_join = re.compile(
+        r',(?!(?:\s)*(?:що|(?:або|чи)\s+що)\b)|'
+        r'\b(?:і|й|та|а|але|проте|однак|або|чи)\b(?!\s+що\b)\s+', re.I)
+
+    def _denied_inference(self, prefix: str) -> bool:
+        intro = self._inference_denial_intro.match(prefix)
+        return bool(intro and not self._embedded_inference_join.search(prefix[intro.end():]))
+
+    # A reviewer explicitly reporting incomplete test coverage is not a
+    # universal claim about the tested system. Do not waive other cues or
+    # negated actions whose object is not a test/check.
+    _partial_rerun_before = re.compile(
+        r'\bне\s+(?:повторюва(?:в|ла|ли)|повторив|повторила|повторили|'
+        r'перезапустив|перезапустила|перезапустили|перезапускав|перезапускала|'
+        r'перезапускали)\s+$', re.I)
+    _partial_rerun_after = re.compile(
+        r'^\s+(?:(?:живі|локальні|офлайн|регресійні|автоматизовані|'
+        r'контрольні|інтеграційні)\s+){0,2}(?:тести|перевірки|прогони)\b', re.I)
+
     def _qualified_cue(self, match, clause, sentences, index):
         marker = match.group().lower()
         prev = sentences[index - 1] if index else ''
@@ -888,6 +916,9 @@ class ContextCompletenessChecker:
         return (
             self._hypothetical.search(prefix)
             or self._non_entailment.search(prefix)
+            or self._denied_inference(prefix)
+            or (marker in {'всі', 'усі'} and self._partial_rerun_before.search(prefix)
+                and self._partial_rerun_after.match(after))
             or (marker in (self._universal_marker | {'ніколи', 'never'})
                 and self._uncertain_intro.match(prefix))
             or self._direct_negation.search(prefix)

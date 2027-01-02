@@ -361,6 +361,18 @@ class VeritasLACLabor:
             red_flags=red_flags
         )
     
+    # Hyperlink destinations are navigation, not employment evidence.
+    # An explicitly attributed, quoted research title can use a labor term
+    # metaphorically; do not infer a job offer from that citation alone.
+    # Preserve ordinary visible link labels and all terms outside the title.
+    _http_url = re.compile(
+        r'https?://(?:[^\s<>"“”«»\[\]()]|\([^\s<>"“”«»\[\]()]*\))+', re.I)
+    _research_title = re.compile(
+        r'\b(?:науков(?:ий|ого|ому)\s+виклик(?:у|ом)?|'
+        r'(?:дослідницьк[а-яіїєґ]*|науков[а-яіїєґ]*)\s+'
+        r'(?:робот[а-яіїєґ]*|статт[а-яіїєґ]*|публікаці[а-яіїєґ]*))'
+        r'\s+(?:«[^»\n]{1,180}»|“[^”\n]{1,180}”)', re.I)
+
     def _is_labor_content(self, text: str) -> bool:
         """
         Check if text is labor/employment CONTRACT related.
@@ -368,6 +380,11 @@ class VeritasLACLabor:
         Tier 1: Unambiguous labor/contract terms — one is enough.
         Tier 2: Broad terms — need critical mass AND no dominant non-labor topic.
         """
+        text = self._http_url.sub(' ', text)
+        # Qualify the ambiguous word vacancy only within an explicitly
+        # attributed research title. Other labor evidence stays visible.
+        text = self._research_title.sub(
+            lambda m: re.sub(r'\bвакансія\b', ' ', m.group(), flags=re.I), text)
         # Tier 1: Unambiguous — one is enough
         hard_indicators = [
             # Ukrainian — specific enough
