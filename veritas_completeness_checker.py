@@ -286,6 +286,18 @@ class ContextCompletenessChecker:
         r'^\s*але\s*,?\s*(?:(?:схоже|можливо|здається)\s*,\s*)?'
         r'деякі\s+мають\s+(?:більше|менше)\s+шансів\b', re.I)
 
+    # A rhetorical equality setup may be followed by an explicit, related
+    # distinction between declared equality and operational independence.
+    # Here the authors' library/archive and its architecture are the
+    # compared dimension. Keep this local and require the matching
+    # possessive reference; a generic qualifier is not a counter-position.
+    _author_equality_setup = re.compile(r'^\s+автори\s+рівні[.!…]?$', re.I)
+    _author_independence_rejoinder = re.compile(
+        r'^\s*а\s+от\s+(?:ступінь|рівень)\s+(?:незалежності|автономії)\s+'
+        r'(?:(?P<library>їхньої\s+бібліотеки)|їхнього\s+архіву)\s*[—–:-]\s*'
+        r'це\s+(?:вже\s+)?не\s+декларація,\s*а\s+характеристика\s+'
+        r'(?(library)її|його)\s+архітектури[.!…]?$', re.I)
+
     # Explicit rejection of an explanatory premise, followed by its replacement.
     # Require the local «не тому, що ... ніколи/завжди» construction, not a
     # negation anywhere in the sentence. Do not mask later independent cues.
@@ -505,8 +517,11 @@ class ContextCompletenessChecker:
         after = clause[match.end():]
         if marker == 'жоден':
             return bool(self._denies_guaranteed_entitlement.match(after))
-        return (marker == 'всі' and bool(self._equality_setup.fullmatch(after))
-                and bool(self._equality_rejoinder.match(next_sentence)))
+        return (marker == 'всі' and (
+            (bool(self._equality_setup.fullmatch(after))
+             and bool(self._equality_rejoinder.match(next_sentence)))
+            or (bool(self._author_equality_setup.fullmatch(after))
+                and bool(self._author_independence_rejoinder.fullmatch(next_sentence)))))
 
     # Match the role of the cue, not the mere presence of a word.
     # These are local syntactic patterns, not semantic verdicts.
@@ -960,6 +975,7 @@ class ContextCompletenessChecker:
             or self._bounded_recognition_or_method(match, clause, sentences, index)
             or self._bounded_test_status(match, clause)
             or self._bounded_guess_outcome(match, clause)
+            or self._finite_link_transfer(match, clause)
             or self._policy_compound_cue(match, clause)
             or (marker == 'жоден' and self._declaration_insufficient.fullmatch(clause))
             or (marker == 'вимагають' and self._qualified_property_requirement.fullmatch(clause))
@@ -1181,6 +1197,39 @@ class ContextCompletenessChecker:
         r'(?:(?:agents|models|contexts|responses|runs)\s+)?'
         r'(?:recommended|proposed)\s+(?:a\s+future\s+)?(?:checking|reviewing|revisiting)\s+'
         r'(?:the\s+)?(?:scoring\s+|settling\s+|success\s+)?(?:criterion|metric|rule)[.!…]?$', re.I)
+
+    # A finite set of numbered hyperlinks copied in a discrete, completed
+    # archival operation is not a universal assertion about conduct or the
+    # reliability of the links. Bind only the quantifier to the adjacent
+    # past transfer verb, explicit cardinal count, link object and archive
+    # destination. Do not waive source checks or any other strong cue.
+    # This qualification recognizes syntax; it does not verify completion.
+    _link_transfer_before = re.compile(
+        r'\b(?:переніс|перенесла|перенесло|перенесли|скопіював|скопіювала|'
+        r'скопіювало|скопіювали)\s+(?:текст\s+(?:і|й|та)\s+)?$', re.I)
+    _link_transfer_after = re.compile(
+        r'^\s+(?:два|дві|три|чотири|п[\x27’ʼ]ять|шість|сім|вісім|дев[\x27’ʼ]ять|'
+        r'десять|[1-9]\d{0,4})\s+посилан(?:ня|ь)\s+(?:до|у|в)\s+'
+        r'(?:(?:спільн(?:ої|у|ий|ого)|локальн(?:ої|у|ий|ого)|'
+        r'публічн(?:ої|у|ий|ого)|приватн(?:ої|у|ий|ого))\s+)?'
+        r'(?:бібліотек(?:и|у)|архів(?:у)?|репозиторі(?:ю|й))\b', re.I)
+    _link_transfer_en_before = re.compile(
+        r'\b(?:copied|transferred)\s+(?:(?:the\s+)?text\s+and\s+)?$', re.I)
+    _link_transfer_en_after = re.compile(
+        r'^\s+(?:two|three|four|five|six|seven|eight|nine|ten|[1-9]\d{0,4})\s+'
+        r'links\s+(?:to|into)\s+(?:(?:a|the)\s+)?'
+        r'(?:(?:shared|local|public|private)\s+)?(?:library|archive|repository)\b', re.I)
+
+    def _finite_link_transfer(self, match, clause: str) -> bool:
+        marker = match.group().casefold()
+        prefix, after = clause[:match.start()], clause[match.end():]
+        if marker in {'всі', 'усі'}:
+            return bool(self._link_transfer_before.search(prefix)
+                        and self._link_transfer_after.match(after))
+        if marker == 'all':
+            return bool(self._link_transfer_en_before.search(prefix)
+                        and self._link_transfer_en_after.match(after))
+        return False
 
     # "reject-all" denotes a policy family, not a stand-alone universal
     # claim. Do not waive visible "all" elsewhere or lexical variants that
